@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ScienceBoard — Mobile-First FigJam Whiteboard</title>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          boxShadow: {
+            'figjam': '0 4px 20px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05)',
+            'figjam-lg': '0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.07)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- KaTeX, jsPDF, JSZip -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* Full-viewport dotted infinite canvas */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+      touch-action: none;
+    }
+
+    /* Synchronized layers */
+    #dom-layer {
+      position: absolute;
+      inset: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+    #board-canvas, #active-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #board-canvas { z-index: 2; pointer-events: none; }
+    #active-canvas { z-index: 3; cursor: crosshair; touch-action: none; }
+
+    /* Draggable, touch-resizable widgets */
+    .widget {
+      position: absolute;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      pointer-events: auto;
+      min-width: 170px;
+      min-height: 120px;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .widget:focus-within {
+      border-color: #8b5cf6;
+      box-shadow: 0 8px 28px rgba(139, 92, 246, 0.16), 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .widget-sticky {
+      background: #fef9c3;
+      border-color: #fde047;
+    }
+    .widget-sticky .widget-header {
+      background: rgba(254, 240, 138, 0.82);
+      border-bottom-color: rgba(250, 204, 21, 0.45);
+      color: #713f12;
+    }
+    .widget-header {
+      height: 40px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: move;
+      user-select: none;
+      touch-action: none;
+      color: #334155;
+      flex-shrink: 0;
+    }
+    .widget-actions button {
+      border: none;
+      background: transparent;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      color: #64748b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .widget-actions button:hover {
+      color: #dc2626;
+      background: rgba(220, 38, 38, 0.08);
+    }
+    .widget-body {
+      flex: 1;
+      overflow: auto;
+      padding: 10px 12px 22px 12px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      -webkit-overflow-scrolling: touch;
+    }
+    .widget-body textarea {
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      background: transparent;
+      color: #1e293b;
+    }
+    .widget-body img, .widget-body video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      margin: auto;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .widget-body video { pointer-events: auto; }
+    .widget-3d-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    .widget-3d-canvas:active { cursor: grabbing; }
+
+    /* Dedicated Touch-Friendly Corner Resize Grip */
+    .resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 28px;
+      height: 28px;
+      cursor: nwse-resize;
+      touch-action: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 5px;
+      z-index: 10;
+    }
+    .resize-handle::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      border-right: 2.5px solid #94a3b8;
+      border-bottom: 2.5px solid #94a3b8;
+      border-bottom-right-radius: 3px;
+    }
+    .widget-sticky .resize-handle::after {
+      border-color: #ca8a04;
+    }
+
+    /* Hide scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tool active state */
+    .tool-btn.active {
+      background-color: #7c3aed;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.35);
+    }
+    .tool-btn.active:hover { background-color: #6d28d9; }
+
+    /* Color swatch ring */
+    .color-swatch.active {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #7c3aed;
+      transform: scale(1.1);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      left: 50%;
+      top: calc(var(--sat) + 68px);
+      transform: translateX(-50%) translateY(-8px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 300;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show {
+      opacity: 0.96;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Safe-area floating bar positioning */
+    .top-bar-left {
+      top: calc(var(--sat) + 10px);
+      left: calc(var(--sal) + 10px);
+    }
+    .top-bar-right {
+      top: calc(var(--sat) + 10px);
+      right: calc(var(--sar) + 10px);
+    }
+    .bottom-dock-wrap {
+      bottom: calc(var(--sab) + 10px);
+    }
+    .joint-slide-zoom-bar {
+      bottom: calc(var(--sab) + 74px);
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    @media (min-width: 768px) {
+      .joint-slide-zoom-bar {
+        bottom: calc(var(--sab) + 78px);
+      }
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- Dotted Infinite Canvas Viewport -->
+  <main id="viewport">
+    <div id="dom-layer"></div>
+    <canvas id="board-canvas"></canvas>
+    <canvas id="active-canvas"></canvas>
+  </main>
+
+  <!-- Floating Top-Left Pill: Brand + Undo / Redo / Clear -->
+  <header class="top-bar-left fixed z-50 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-figjam p-1 max-w-[calc(100vw-116px)]">
+    <button id="brand-slides-btn" class="flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-slate-100 transition-colors shrink-0 min-w-[40px] min-h-[40px] justify-center" title="Open Slides Drawer">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+        <i data-lucide="atom" class="w-4 h-4"></i>
+      </div>
+      <span class="font-bold text-sm tracking-tight text-slate-800 hidden sm:inline pr-1">ScienceBoard</span>
+    </button>
+
+    <div class="w-px h-6 bg-slate-200 shrink-0"></div>
+
+    <div class="flex items-center gap-0.5 shrink-0">
+      <button id="undo-btn" title="Undo (Ctrl+Z)" disabled class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent transition-colors">
+        <i data-lucide="undo-2" class="w-4 h-4"></i>
+      </button>
+      <button id="redo-btn" title="Redo (Ctrl+Y)" disabled class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent transition-colors">
+        <i data-lucide="redo-2" class="w-4 h-4"></i>
+      </button>
+      <button id="clear-btn" title="Clear current slide drawings" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-red-50 hover:text-red-600 transition-colors">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Top-Right Pill: PDF Drawer Toggle + Export Dropdown -->
+  <div class="top-bar-right fixed z-50 flex items-center gap-1.5">
+    <button id="pdf-drawer-toggle-btn" title="Open PDF Renderer (MuPDF)" class="h-12 w-12 sm:w-auto sm:px-3.5 bg-white/95 hover:bg-slate-50 backdrop-blur-md border border-slate-200/80 text-slate-700 font-semibold text-sm rounded-2xl shadow-figjam flex items-center justify-center gap-2 transition-all active:scale-95">
+      <i data-lucide="file-text" class="w-4 h-4 text-rose-500"></i>
+      <span class="hidden sm:inline">PDF</span>
+    </button>
+
+    <div class="relative">
+      <button id="export-menu-btn" title="Export" class="h-12 w-12 sm:w-auto sm:px-4 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-sm rounded-2xl shadow-figjam flex items-center justify-center gap-2 transition-all active:scale-95">
+        <i data-lucide="share" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Export</span>
+      </button>
+
+      <div id="export-menu" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-2xl shadow-figjam-lg p-1.5 z-50">
+        <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Export Current Slide</div>
+        <button id="export-html-btn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+          <i data-lucide="file-code-2" class="w-4 h-4 text-violet-600"></i>
+          <span>Export as HTML</span>
+        </button>
+        <button id="export-pdf-btn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+          <i data-lucide="file-text" class="w-4 h-4 text-rose-500"></i>
+          <span>Export as PDF</span>
+        </button>
+        <div class="my-1 border-t border-slate-100"></div>
+        <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Full Deck Backup</div>
+        <button id="export-zip-btn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+          <i data-lucide="archive" class="w-4 h-4 text-emerald-600"></i>
+          <span>Export Deck (.ZIP)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Joint Floating Toolbar: Slide Navigation + Quick Add + Zoom Controls -->
+  <div class="joint-slide-zoom-bar fixed z-50 flex items-center bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-figjam p-1 gap-0.5 max-w-[calc(100vw-20px)] overflow-x-auto no-scrollbar">
+    <button id="prev-slide-btn" title="Previous Slide" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 transition-colors shrink-0">
+      <i data-lucide="chevron-left" class="w-4 h-4"></i>
+    </button>
+    <span id="slide-counter" class="px-1.5 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums whitespace-nowrap shrink-0">1/1</span>
+    <button id="next-slide-btn" title="Next Slide" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 transition-colors shrink-0">
+      <i data-lucide="chevron-right" class="w-4 h-4"></i>
+    </button>
+    <button id="quick-add-slide-btn" title="New Slide" aria-label="New Slide" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-violet-600 text-white hover:bg-violet-700 active:scale-95 transition-all shrink-0 shadow-sm">
+      <i data-lucide="plus" class="w-4 h-4"></i>
+    </button>
+    <button id="slides-toggle-btn" title="Slides Drawer" aria-label="Slides Drawer" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-violet-700 hover:bg-violet-50 transition-colors shrink-0">
+      <i data-lucide="layers" class="w-4 h-4"></i>
+    </button>
+
+    <div class="w-px h-5 bg-slate-200 mx-1 shrink-0"></div>
+
+    <button id="zoom-out-btn" title="Zoom Out" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors shrink-0">
+      <i data-lucide="zoom-out" class="w-4 h-4"></i>
+    </button>
+    <span id="zoom-label" class="px-1.5 text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap shrink-0 min-w-[42px] text-center">100%</span>
+    <button id="zoom-in-btn" title="Zoom In" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors shrink-0">
+      <i data-lucide="zoom-in" class="w-4 h-4"></i>
+    </button>
+    <button id="zoom-reset-btn" title="Reset Zoom (100%)" class="h-9 sm:h-10 px-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors shrink-0">
+      Reset
+    </button>
+  </div>
+
+  <!-- Collapsible Slides Drawer (Single-Column Thumbnails on Mobile & Desktop) -->
+  <div id="slides-backdrop" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none z-[55]"></div>
+  <aside id="slides-drawer" class="hidden fixed left-0 right-0 bottom-0 md:left-3 md:right-auto md:bottom-[132px] z-[60] w-full md:w-80 max-h-[65dvh] md:max-h-[60vh] bg-white/98 backdrop-blur-md border-t md:border border-slate-200 rounded-t-3xl md:rounded-2xl shadow-figjam-lg flex flex-col overflow-hidden" style="padding-bottom: var(--sab);">
+    <div class="h-12 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2 font-bold text-slate-800 text-sm">
+        <i data-lucide="layers" class="w-4 h-4 text-violet-600"></i>
+        <span>Slides</span>
+      </div>
+      <button id="close-slides-btn" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="p-3 border-b border-slate-100 shrink-0">
+      <button id="add-slide-btn" class="w-full h-11 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Add New Slide</span>
+      </button>
+    </div>
+
+    <div id="slides-list" class="flex-1 overflow-y-auto p-3 grid grid-cols-1 gap-2.5"></div>
+  </aside>
+
+  <!-- Floating Bottom-Center: Mobile-Friendly Horizontally Scrollable Tool Dock -->
+  <div class="bottom-dock-wrap fixed left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 max-w-[calc(100vw-20px)]">
+
+    <!-- Stroke Color & Width Popover -->
+    <div id="stroke-popover" class="hidden bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-3.5 flex flex-col gap-3 w-72 max-w-[calc(100vw-24px)]">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Stroke Color</span>
+        <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+          <span>Custom</span>
+          <input type="color" id="color-picker" value="#1e293b" class="w-7 h-7 rounded-md border border-slate-200 cursor-pointer p-0 bg-transparent" />
+        </label>
+      </div>
+      <div class="flex items-center justify-between gap-2" id="color-swatches">
+        <button data-color="#1e293b" class="color-swatch active w-8 h-8 rounded-full bg-slate-800 transition-transform" title="Charcoal"></button>
+        <button data-color="#7c3aed" class="color-swatch w-8 h-8 rounded-full bg-violet-600 transition-transform" title="Violet"></button>
+        <button data-color="#2563eb" class="color-swatch w-8 h-8 rounded-full bg-blue-600 transition-transform" title="Blue"></button>
+        <button data-color="#059669" class="color-swatch w-8 h-8 rounded-full bg-emerald-600 transition-transform" title="Emerald"></button>
+        <button data-color="#d97706" class="color-swatch w-8 h-8 rounded-full bg-amber-600 transition-transform" title="Amber"></button>
+        <button data-color="#e11d48" class="color-swatch w-8 h-8 rounded-full bg-rose-600 transition-transform" title="Rose"></button>
+      </div>
+      <div class="flex items-center gap-3 pt-2 border-t border-slate-100">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0">Width</span>
+        <input type="range" id="size-slider" min="1" max="24" value="3" class="flex-1 accent-violet-600 h-6" />
+        <span id="size-label" class="text-xs font-semibold text-slate-700 w-6 text-right tabular-nums">3</span>
+      </div>
+    </div>
+
+    <!-- 3D Solids Picker Popover -->
+    <div id="solids-popover" class="hidden bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-2.5 w-64 max-w-[calc(100vw-24px)]">
+      <div class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Insert 3D Solid</div>
+      <div class="grid grid-cols-2 gap-1" id="solids-grid">
+        <button data-solid="cube" data-label="Cube" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cube</button>
+        <button data-solid="cuboid" data-label="Cuboid" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cuboid</button>
+        <button data-solid="pyramid" data-label="Square Pyramid" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Square Pyramid</button>
+        <button data-solid="prism" data-label="Triangular Prism" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Triangular Prism</button>
+        <button data-solid="cylinder" data-label="Cylinder" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cylinder</button>
+        <button data-solid="cone" data-label="Cone" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cone</button>
+        <button data-solid="frustum" data-label="Frustum" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Frustum</button>
+        <button data-solid="sphere" data-label="Sphere" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Sphere</button>
+        <button data-solid="ellipsoid" data-label="Ellipsoid" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Ellipsoid</button>
+        <button data-solid="torus" data-label="Torus / Donut" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Torus / Donut</button>
+      </div>
+    </div>
+
+    <!-- Main Dock -->
+    <nav class="flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-figjam-lg p-1.5 overflow-x-auto no-scrollbar max-w-full">
+      <button data-tool="select" title="Select & Move Widgets" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
+      </button>
+      <button data-tool="pan" title="Pan Board (or 2-finger drag)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="hand" class="w-4 h-4"></i>
+      </button>
+
+      <div class="w-px h-6 bg-slate-200 mx-0.5 shrink-0"></div>
+
+      <button data-tool="pen" title="Freehand Pen" class="tool-btn active w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="pen-tool" class="w-4 h-4"></i>
+      </button>
+      <button data-tool="line" title="Line" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="minus" class="w-4 h-4"></i>
+      </button>
+      <button data-tool="rect" title="Rectangle" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="square" class="w-4 h-4"></i>
+      </button>
+      <button data-tool="circle" title="Circle" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="circle" class="w-4 h-4"></i>
+      </button>
+      <button data-tool="eraser" title="Eraser" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="eraser" class="w-4 h-4"></i>
+      </button>
+
+      <button id="stroke-btn" title="Stroke Color & Width" class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-slate-100 shrink-0 transition-colors">
+        <span id="stroke-indicator" class="w-5 h-5 rounded-full border-2 border-white shadow ring-1 ring-slate-300" style="background-color: #1e293b;"></span>
+      </button>
+
+      <div class="w-px h-6 bg-slate-200 mx-0.5 shrink-0"></div>
+
+      <button data-tool="htr" title="To Text (drag box around handwriting)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="type" class="w-4 h-4"></i>
+      </button>
+      <button data-tool="tex" title="To LaTeX (drag box around math)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+        <i data-lucide="sigma" class="w-4 h-4"></i>
+      </button>
+
+      <div class="w-px h-6 bg-slate-200 mx-0.5 shrink-0"></div>
+
+      <button id="add-note-btn" title="Add Sticky Note" class="w-10 h-10 rounded-xl flex items-center justify-center text-amber-600 hover:bg-amber-50 shrink-0 transition-colors">
+        <i data-lucide="sticky-note" class="w-4 h-4"></i>
+      </button>
+      <button id="add-asset-btn" title="Add Asset (Image, Video, PDF, Text)" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-colors">
+        <i data-lucide="paperclip" class="w-4 h-4"></i>
+      </button>
+      <button id="solids-btn" title="Insert 3D Solid" class="w-10 h-10 rounded-xl flex items-center justify-center text-blue-600 hover:bg-blue-50 shrink-0 transition-colors">
+        <i data-lucide="box" class="w-4 h-4"></i>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Right-Side MuPDF Drawer -->
+  <div id="pdf-backdrop" class="hidden fixed inset-0 bg-slate-900/25 backdrop-blur-[1px] z-[65]"></div>
+  <aside id="pdf-drawer" class="fixed top-0 right-0 bottom-0 w-full max-w-sm bg-white border-l border-slate-200 shadow-figjam-lg z-[70] translate-x-full transition-transform duration-200 ease-out flex flex-col" style="padding-top: var(--sat); padding-bottom: var(--sab);">
+    <div class="h-14 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="file-text" class="w-4 h-4 text-rose-500 shrink-0"></i>
+        <div class="min-w-0">
+          <div class="font-bold text-slate-800 text-sm truncate">PDF Renderer (MuPDF)</div>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <span id="pdf-filename" class="truncate max-w-[150px]">No file</span>
+            <span>·</span>
+            <span id="pdf-page-count" class="shrink-0">0 pages</span>
+          </div>
+        </div>
+      </div>
+      <button id="close-pdf-btn" title="Close PDF Drawer" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 shrink-0">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="p-3 border-b border-slate-100 flex flex-col gap-2 shrink-0">
+      <button id="pdf-upload-btn" class="w-full h-11 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors">
+        <i data-lucide="upload" class="w-4 h-4"></i>
+        <span>Upload / Replace PDF</span>
+      </button>
+      <button id="render-all-slides-btn" disabled class="w-full h-11 bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:hover:bg-violet-600 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        <span>Render All as Slides</span>
+      </button>
+      <div id="pdf-status" class="hidden text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center gap-2">
+        <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-violet-600 shrink-0"></i>
+        <span id="pdf-status-text" class="truncate">Loading MuPDF…</span>
+      </div>
+    </div>
+
+    <!-- Single-column on mobile, 2-column on sm+ desktop -->
+    <div id="pdf-pages-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
+      <div class="col-span-full flex flex-col items-center justify-center text-center py-12 px-4 text-slate-400">
+        <i data-lucide="file-up" class="w-10 h-10 mb-3 text-slate-300"></i>
+        <p class="text-sm font-medium text-slate-600 mb-1">No PDF loaded yet</p>
+        <p class="text-xs mb-4">Upload a PDF to browse thumbnails rendered with MuPDF. Tap any page to place it on the canvas, or render all pages as slides.</p>
+        <button id="pdf-empty-upload-btn" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors">
+          Upload PDF
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="asset-input" class="hidden" accept="image/*,video/*,.pdf,.md,.txt,.csv" />
+  <input type="file" id="pdf-input" class="hidden" accept="application/pdf,.pdf" />
+
+  <!-- Toast Notification -->
+  <div id="toast"></div>
+
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const refreshIcons = () => { if (window.lucide) lucide.createIcons(); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+  const viewport = $('viewport');
+  const domLayer = $('dom-layer');
+  const boardCanvas = $('board-canvas');
+  const activeCanvas = $('active-canvas');
+  const bCtx = boardCanvas.getContext('2d');
+  const aCtx = activeCanvas.getContext('2d');
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const toast = msg => {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.classList.remove('show'), 2800);
+  };
+
+  /* -------------------- Multi-Slide Deck State -------------------- */
+  function createEmptySlide(name) {
+    return {
+      id: uid(),
+      name: name || `Slide ${state.slides.length + 1}`,
+      shapes: [],
+      widgets: [],
+      camera: { x: 0, y: 0, zoom: 1 },
+      undoStack: [],
+      redoStack: []
+    };
+  }
+
+  const state = {
+    tool: 'pen',
+    color: '#1e293b',
+    size: 3,
+    slides: [],
+    activeSlideId: null,
+    camera: { x: 0, y: 0, zoom: 1 },
+    shapes: [],
+    widgets: [],
+    undoStack: [],
+    redoStack: [],
+    currentShape: null,
+    pointer: null,
+    pan: null,
+    spaceHeld: false
+  };
+
+  const activeSlide = () => state.slides.find(s => s.id === state.activeSlideId);
+  const activeSlideIndex = () => state.slides.findIndex(s => s.id === state.activeSlideId);
+
+  function syncActiveSlideToDeck() {
+    const s = activeSlide();
+    if (!s) return;
+    s.camera = { ...state.camera };
+    s.shapes = state.shapes;
+    s.widgets = state.widgets.map(serial);
+    s.undoStack = state.undoStack;
+    s.redoStack = state.redoStack;
+  }
+
+  function loadSlideIntoView(slide) {
+    domLayer.replaceChildren();
+    state.activeSlideId = slide.id;
+    state.camera = slide.camera ? { ...slide.camera } : { x: 0, y: 0, zoom: 1 };
+    state.shapes = slide.shapes || [];
+    state.undoStack = slide.undoStack || [];
+    state.redoStack = slide.redoStack || [];
+    state.widgets = [];
+    (slide.widgets || []).forEach(spec => {
+      const w = buildWidget(spec);
+      domLayer.appendChild(w.el);
+      state.widgets.push(w);
+    });
+    applyCamera();
+    updateUI();
+    renderSlidesUI();
+    refreshIcons();
+  }
+
+  function switchSlide(id) {
+    if (id === state.activeSlideId) return;
+    const target = state.slides.find(s => s.id === id);
+    if (!target) return;
+    syncActiveSlideToDeck();
+    loadSlideIntoView(target);
+    save();
+  }
+
+  function addSlide() {
+    syncActiveSlideToDeck();
+    const s = createEmptySlide(`Slide ${state.slides.length + 1}`);
+    state.slides.push(s);
+    loadSlideIntoView(s);
+    save();
+    toast(`Created ${s.name}`);
+  }
+
+  function duplicateSlide(id) {
+    syncActiveSlideToDeck();
+    const src = state.slides.find(s => s.id === id);
+    if (!src) return;
+    const copy = {
+      id: uid(),
+      name: `${src.name} (Copy)`,
+      camera: { ...src.camera },
+      shapes: JSON.parse(JSON.stringify(src.shapes)),
+      widgets: (src.widgets || []).map(w => ({ ...w, id: uid(), data: { ...w.data } })),
+      undoStack: [],
+      redoStack: []
+    };
+    const idx = state.slides.findIndex(s => s.id === id);
+    state.slides.splice(idx + 1, 0, copy);
+    loadSlideIntoView(copy);
+    save();
+    toast(`Duplicated ${src.name}`);
+  }
+
+  function renameSlide(id) {
+    const s = state.slides.find(x => x.id === id);
+    if (!s) return;
+    const next = prompt('Rename slide:', s.name);
+    if (next && next.trim()) {
+      s.name = next.trim();
+      renderSlidesUI();
+      save();
+    }
+  }
+
+  function deleteSlide(id) {
+    if (state.slides.length <= 1) return toast('Cannot delete the last slide.');
+    syncActiveSlideToDeck();
+    const idx = state.slides.findIndex(s => s.id === id);
+    if (idx === -1) return;
+    const removed = state.slides[idx];
+    state.slides.splice(idx, 1);
+    if (id === state.activeSlideId) {
+      loadSlideIntoView(state.slides[Math.min(idx, state.slides.length - 1)]);
+    } else {
+      renderSlidesUI();
+    }
+    save();
+    toast(`Deleted ${removed.name}`);
+  }
+
+  /* -------------------- Slides Drawer UI -------------------- */
+  function toggleSlidesDrawer(open) {
+    closePopovers();
+    const drawer = $('slides-drawer');
+    const shouldOpen = typeof open === 'boolean' ? open : drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !shouldOpen);
+    $('slides-backdrop').classList.toggle('hidden', !shouldOpen);
+    if (shouldOpen) renderSlidesUI();
+  }
+
+  $('slides-toggle-btn').onclick = () => toggleSlidesDrawer();
+  $('brand-slides-btn').onclick = () => toggleSlidesDrawer();
+  $('close-slides-btn').onclick = () => toggleSlidesDrawer(false);
+  $('slides-backdrop').onclick = () => toggleSlidesDrawer(false);
+  $('add-slide-btn').onclick = () => { addSlide(); toggleSlidesDrawer(false); };
+  $('quick-add-slide-btn').onclick = () => addSlide();
+
+  $('prev-slide-btn').onclick = () => {
+    const idx = activeSlideIndex();
+    if (idx > 0) switchSlide(state.slides[idx - 1].id);
+  };
+  $('next-slide-btn').onclick = () => {
+    const idx = activeSlideIndex();
+    if (idx < state.slides.length - 1) switchSlide(state.slides[idx + 1].id);
+  };
+
+  function renderSlidesUI() {
+    const idx = activeSlideIndex();
+    $('slide-counter').textContent = `${idx + 1}/${state.slides.length}`;
+    $('prev-slide-btn').disabled = idx <= 0;
+    $('next-slide-btn').disabled = idx >= state.slides.length - 1;
+
+    const list = $('slides-list');
+    list.replaceChildren(...state.slides.map((s, i) => {
+      const isCurrent = s.id === state.activeSlideId;
+      const shapeCount = isCurrent ? state.shapes.length : (s.shapes?.length || 0);
+      const widgetCount = isCurrent ? state.widgets.length : (s.widgets?.length || 0);
+
+      const card = document.createElement('div');
+      card.className = `group rounded-2xl border p-3 cursor-pointer transition-all ${
+        isCurrent
+          ? 'border-violet-500 bg-violet-50/70 ring-1 ring-violet-500/30'
+          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+      }`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${isCurrent ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${i + 1}</span>
+              <span class="text-sm font-semibold text-slate-800 truncate">${esc(s.name)}</span>
+            </div>
+            <div class="mt-1.5 text-xs text-slate-500">
+              ${shapeCount} stroke${shapeCount === 1 ? '' : 's'} · ${widgetCount} item${widgetCount === 1 ? '' : 's'}
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-action="rename" title="Rename" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-white hover:text-violet-600">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button data-action="dup" title="Duplicate" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-white hover:text-violet-600">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+            <button data-action="del" title="Delete" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-red-50 hover:text-red-600">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+      card.onclick = e => {
+        const btn = e.target.closest('button[data-action]');
+        if (btn) {
+          e.stopPropagation();
+          const act = btn.dataset.action;
+          if (act === 'rename') renameSlide(s.id);
+          if (act === 'dup') duplicateSlide(s.id);
+          if (act === 'del') deleteSlide(s.id);
+          return;
+        }
+        switchSlide(s.id);
+        toggleSlidesDrawer(false);
+      };
+      return card;
+    }));
+    refreshIcons();
+  }
+
+  /* -------------------- Drawing Primitives & 3D Meshes -------------------- */
+  function drawShape(ctx, s) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = s.size;
+    if (s.type === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = s.color;
+    }
+    if (s.type === 'pen' || s.type === 'eraser') {
+      if (!s.points || s.points.length === 0) { ctx.restore(); return; }
+      ctx.beginPath();
+      ctx.moveTo(s.points[0].x, s.points[0].y);
+      if (s.points.length === 1) ctx.lineTo(s.points[0].x + 0.01, s.points[0].y);
+      for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+      ctx.stroke();
+    } else if (s.type === 'line') {
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+    } else if (s.type === 'rect') {
+      ctx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
+    } else if (s.type === 'circle') {
+      const rx = (s.x2 - s.x1) / 2;
+      const ry = (s.y2 - s.y1) / 2;
+      ctx.beginPath();
+      ctx.ellipse(s.x1 + rx, s.y1 + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function buildSolidMesh(kind) {
+    const v = [], e = [];
+    const addBox = (sx, sy, sz) => {
+      const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+      v.push([-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]);
+      e.push([0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]);
+    };
+    const addRing = (r, y, seg) => {
+      const start = v.length;
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        v.push([Math.cos(a) * r, y, Math.sin(a) * r]);
+        e.push([start + i, start + (i + 1) % seg]);
+      }
+      return start;
+    };
+    if (kind === 'cube') addBox(1.4, 1.4, 1.4);
+    else if (kind === 'cuboid') addBox(1.8, 1.0, 1.2);
+    else if (kind === 'pyramid') {
+      const b = addRing(1.0, -0.7, 4);
+      const apex = v.length; v.push([0, 0.9, 0]);
+      for (let i = 0; i < 4; i++) e.push([b + i, apex]);
+    } else if (kind === 'prism') {
+      const b = addRing(0.9, -0.7, 3);
+      const t = addRing(0.9, 0.7, 3);
+      for (let i = 0; i < 3; i++) e.push([b + i, t + i]);
+    } else if (kind === 'cylinder') {
+      const seg = 16;
+      const b = addRing(0.75, -0.8, seg);
+      const t = addRing(0.75, 0.8, seg);
+      for (let i = 0; i < seg; i += 2) e.push([b + i, t + i]);
+    } else if (kind === 'cone') {
+      const seg = 16;
+      const b = addRing(0.85, -0.8, seg);
+      const apex = v.length; v.push([0, 0.9, 0]);
+      for (let i = 0; i < seg; i += 2) e.push([b + i, apex]);
+    } else if (kind === 'frustum') {
+      const seg = 16;
+      const b = addRing(0.95, -0.75, seg);
+      const t = addRing(0.45, 0.75, seg);
+      for (let i = 0; i < seg; i += 2) e.push([b + i, t + i]);
+    } else if (kind === 'sphere' || kind === 'ellipsoid') {
+      const sy = kind === 'ellipsoid' ? 0.65 : 1.0;
+      const sx = kind === 'ellipsoid' ? 1.25 : 1.0;
+      const lat = 6, lon = 14;
+      for (let i = 1; i < lat; i++) {
+        const phi = (i / lat) * Math.PI - Math.PI / 2;
+        const r = Math.cos(phi) * 0.95;
+        const y = Math.sin(phi) * 0.95 * sy;
+        const start = v.length;
+        for (let j = 0; j < lon; j++) {
+          const th = (j / lon) * Math.PI * 2;
+          v.push([Math.cos(th) * r * sx, y, Math.sin(th) * r]);
+          e.push([start + j, start + (j + 1) % lon]);
+          if (i > 1) e.push([start + j, start - lon + j]);
+        }
+      }
+    } else if (kind === 'torus') {
+      const R = 0.75, r = 0.3, uSeg = 18, vSeg = 10;
+      for (let i = 0; i < uSeg; i++) {
+        const u = (i / uSeg) * Math.PI * 2;
+        const start = v.length;
+        for (let j = 0; j < vSeg; j++) {
+          const w = (j / vSeg) * Math.PI * 2;
+          v.push([(R + r * Math.cos(w)) * Math.cos(u), r * Math.sin(w), (R + r * Math.cos(w)) * Math.sin(u)]);
+          e.push([start + j, start + (j + 1) % vSeg]);
+          const nextU = ((i + 1) % uSeg) * vSeg + j;
+          e.push([start + j, nextU]);
+        }
+      }
+    }
+    return { v, e };
+  }
+
+  /* -------------------- IndexedDB Autosave -------------------- */
+  let db, ready = false, saveTimer;
+  const openDB = () => new Promise((res, rej) => {
+    const r = indexedDB.open('science-whiteboard', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('board');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+
+  const measure = w => {
+    if (w.el && w.el.isConnected) { w.w = w.el.offsetWidth; w.h = w.el.offsetHeight; }
+    return w;
+  };
+  const serial = w => { measure(w); const { el, ...rest } = w; return rest; };
+
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (!ready || !db) return;
+    try {
+      syncActiveSlideToDeck();
+      const payload = {
+        version: 3,
+        activeSlideId: state.activeSlideId,
+        slides: state.slides.map(s => ({
+          id: s.id,
+          name: s.name,
+          camera: s.camera,
+          shapes: s.shapes,
+          widgets: (s.widgets || []).map(w => { const { el, ...rest } = w; return rest; })
+        }))
+      };
+      const tx = db.transaction('board', 'readwrite');
+      tx.objectStore('board').put(payload, 'current');
+      tx.onabort = () => toast('Autosave failed. Export a ZIP to keep this deck.');
+    } catch {
+      toast('Autosave failed. Export a ZIP to keep this deck.');
+    }
+  }
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 450); };
+  document.addEventListener('visibilitychange', () => document.hidden && saveNow());
+
+  /* -------------------- Canvas Rendering -------------------- */
+  function setView(ctx) {
+    const d = window.devicePixelRatio || 1, c = state.camera;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.setTransform(c.zoom * d, 0, 0, c.zoom * d, c.x * d, c.y * d);
+  }
+  function renderBoard() { setView(bCtx); state.shapes.forEach(s => drawShape(bCtx, s)); save(); }
+  function renderActive() {
+    setView(aCtx);
+    const s = state.currentShape;
+    if (s?.type === 'htr' || s?.type === 'tex') {
+      aCtx.setLineDash([6, 4]);
+      aCtx.strokeStyle = '#7c3aed';
+      aCtx.lineWidth = 2 / state.camera.zoom;
+      aCtx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
+      aCtx.setLineDash([]);
+    } else if (s && s.type !== 'eraser') {
+      drawShape(aCtx, s);
+    }
+  }
+  function applyCamera() {
+    const { x, y, zoom } = state.camera;
+    domLayer.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+    viewport.style.backgroundSize = `${24 * zoom}px ${24 * zoom}px`;
+    viewport.style.backgroundPosition = `${x}px ${y}px`;
+    $('zoom-label').textContent = Math.round(zoom * 100) + '%';
+    renderBoard();
+    renderActive();
+  }
+  function resizeCanvases() {
+    const d = window.devicePixelRatio || 1;
+    for (const c of [boardCanvas, activeCanvas]) {
+      c.width = viewport.clientWidth * d;
+      c.height = viewport.clientHeight * d;
+    }
+    renderBoard();
+    renderActive();
+  }
+  window.addEventListener('resize', resizeCanvases);
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvases, 150));
+
+  /* -------------------- Undo / Redo History -------------------- */
+  function updateUI() {
+    $('undo-btn').disabled = !state.undoStack.length;
+    $('redo-btn').disabled = !state.redoStack.length;
+  }
+  function record(undo, redo) {
+    state.undoStack.push({ undo, redo });
+    if (state.undoStack.length > 200) state.undoStack.shift();
+    state.redoStack = [];
+    updateUI();
+  }
+  function step(from, to, fn) {
+    if (state.currentShape) return;
+    const c = from.pop();
+    if (!c) return;
+    c[fn]();
+    to.push(c);
+    updateUI();
+    renderBoard();
+  }
+  $('undo-btn').onclick = () => step(state.undoStack, state.redoStack, 'undo');
+  $('redo-btn').onclick = () => step(state.redoStack, state.undoStack, 'redo');
+  $('clear-btn').onclick = () => {
+    if (!state.shapes.length) return;
+    const old = state.shapes;
+    const redo = () => state.shapes = [];
+    record(() => state.shapes = old, redo);
+    redo();
+    renderBoard();
+    toast('Slide drawings cleared');
+  };
+
+  /* -------------------- Popovers -------------------- */
+  const closePopovers = () => {
+    $('stroke-popover').classList.add('hidden');
+    $('solids-popover').classList.add('hidden');
+    $('export-menu').classList.add('hidden');
+  };
+  $('stroke-btn').onclick = e => {
+    e.stopPropagation();
+    const wasHidden = $('stroke-popover').classList.contains('hidden');
+    closePopovers();
+    if (wasHidden) $('stroke-popover').classList.remove('hidden');
+  };
+  $('solids-btn').onclick = e => {
+    e.stopPropagation();
+    const wasHidden = $('solids-popover').classList.contains('hidden');
+    closePopovers();
+    if (wasHidden) $('solids-popover').classList.remove('hidden');
+  };
+  $('export-menu-btn').onclick = e => {
+    e.stopPropagation();
+    const wasHidden = $('export-menu').classList.contains('hidden');
+    closePopovers();
+    if (wasHidden) $('export-menu').classList.remove('hidden');
+  };
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#stroke-popover, #solids-popover, #export-menu, #stroke-btn, #solids-btn, #export-menu-btn')) {
+      closePopovers();
+    }
+  });
+
+  /* -------------------- Tools & Colors -------------------- */
+  function syncMode() {
+    const select = state.tool === 'select' && !state.spaceHeld;
+    activeCanvas.style.pointerEvents = select ? 'none' : 'auto';
+    activeCanvas.style.cursor = state.spaceHeld || state.tool === 'pan' ? 'grab' : 'crosshair';
+  }
+  function setTool(tool) {
+    state.tool = tool;
+    document.querySelectorAll('[data-tool]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === tool);
+      b.setAttribute('aria-pressed', b.dataset.tool === tool);
+    });
+    syncMode();
+  }
+  document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+    closePopovers();
+    setTool(b.dataset.tool);
+  });
+
+  function setColor(hex) {
+    state.color = hex;
+    $('color-picker').value = hex;
+    $('stroke-indicator').style.backgroundColor = hex;
+    document.querySelectorAll('.color-swatch').forEach(s => {
+      s.classList.toggle('active', s.dataset.color.toLowerCase() === hex.toLowerCase());
+    });
+  }
+  document.querySelectorAll('.color-swatch').forEach(s => s.onclick = () => setColor(s.dataset.color));
+  $('color-picker').oninput = e => setColor(e.target.value);
+  $('size-slider').oninput = e => {
+    state.size = +e.target.value;
+    $('size-label').textContent = state.size;
+  };
+
+  /* -------------------- Touch-First Pointer Input + Two-Finger Pinch/Pan -------------------- */
+  const activePointers = new Map();
+  let pinchState = null;
+
+  const toWorld = e => {
+    const r = viewport.getBoundingClientRect(), c = state.camera;
+    return { x: (e.clientX - r.left - c.x) / c.zoom, y: (e.clientY - r.top - c.y) / c.zoom };
+  };
+
+  function getPinchMetrics() {
+    const pts = [...activePointers.values()];
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.hypot(dx, dy) || 1,
+      cx: (pts[0].x + pts[1].x) / 2,
+      cy: (pts[0].y + pts[1].y) / 2
+    };
+  }
+
+  viewport.addEventListener('pointerdown', e => {
+    const onBoard = e.target === activeCanvas || e.target === viewport;
+    if (e.button === 2 || (!onBoard && e.button !== 1)) return;
+
+    closePopovers();
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2) {
+      e.preventDefault();
+      state.currentShape = null;
+      state.pan = null;
+      renderActive();
+      const m = getPinchMetrics();
+      pinchState = {
+        dist: m.dist,
+        cx: m.cx,
+        cy: m.cy,
+        zoom: state.camera.zoom,
+        camX: state.camera.x,
+        camY: state.camera.y
+      };
+      return;
+    }
+
+    if (activePointers.size > 2 || state.pointer !== null) return;
+
+    e.preventDefault();
+    document.activeElement.blur();
+    state.pointer = e.pointerId;
+    viewport.setPointerCapture(e.pointerId);
+
+    if (['pan', 'select'].includes(state.tool) || state.spaceHeld || e.button === 1) {
+      state.pan = { x: e.clientX - state.camera.x, y: e.clientY - state.camera.y };
+      return;
+    }
+
+    const p = toWorld(e), type = state.tool;
+    state.currentShape = { id: uid(), type, color: state.color, size: type === 'eraser' ? state.size * 3.5 : state.size };
+    if (type === 'pen' || type === 'eraser') state.currentShape.points = [p];
+    else Object.assign(state.currentShape, { x1: p.x, y1: p.y, x2: p.x, y2: p.y });
+    if (type === 'eraser') drawShape(bCtx, state.currentShape);
+    else renderActive();
+  });
+
+  viewport.addEventListener('pointermove', e => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (activePointers.size === 2 && pinchState) {
+      e.preventDefault();
+      const r = viewport.getBoundingClientRect();
+      const m = getPinchMetrics();
+      const scale = m.dist / pinchState.dist;
+      const newZoom = Math.max(0.1, Math.min(8, pinchState.zoom * scale));
+      const worldX = (pinchState.cx - r.left - pinchState.camX) / pinchState.zoom;
+      const worldY = (pinchState.cy - r.top - pinchState.camY) / pinchState.zoom;
+      state.camera.zoom = newZoom;
+      state.camera.x = (m.cx - r.left) - worldX * newZoom;
+      state.camera.y = (m.cy - r.top) - worldY * newZoom;
+      applyCamera();
+      return;
+    }
+
+    if (e.pointerId !== state.pointer) return;
+    if (state.pan) {
+      state.camera.x = e.clientX - state.pan.x;
+      state.camera.y = e.clientY - state.pan.y;
+      return applyCamera();
+    }
+    const s = state.currentShape;
+    if (!s) return;
+    const p = toWorld(e);
+    if (s.points) s.points.push(p);
+    else { s.x2 = p.x; s.y2 = p.y; }
+    if (s.type === 'eraser') drawShape(bCtx, { ...s, points: s.points.slice(-2) });
+    else renderActive();
+  });
+
+  function endPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchState = null;
+
+    if (e.pointerId !== state.pointer) return;
+    state.pointer = state.pan = null;
+    const s = state.currentShape;
+    state.currentShape = null;
+    if (s?.type === 'htr' || s?.type === 'tex') {
+      if (e.type === 'pointerup') recognise(s, s.type === 'tex');
+    } else if (s && (s.points || s.x1 !== s.x2 || s.y1 !== s.y2)) {
+      state.shapes.push(s);
+      record(() => state.shapes.pop(), () => state.shapes.push(s));
+    }
+    renderActive();
+    renderBoard();
+  }
+  viewport.addEventListener('pointerup', endPointer);
+  viewport.addEventListener('pointercancel', endPointer);
+
+  /* -------------------- Zoom & Keyboard Shortcuts -------------------- */
+  function zoomAt(cx, cy, z) {
+    const r = viewport.getBoundingClientRect(), c = state.camera;
+    z = Math.max(0.1, Math.min(8, z));
+    const sx = cx - r.left, sy = cy - r.top, k = z / c.zoom;
+    c.x = sx - (sx - c.x) * k;
+    c.y = sy - (sy - c.y) * k;
+    c.zoom = z;
+    applyCamera();
+  }
+  const zoomCentre = k => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, state.camera.zoom * k);
+  };
+  $('zoom-in-btn').onclick = () => zoomCentre(1.2);
+  $('zoom-out-btn').onclick = () => zoomCentre(1 / 1.2);
+  $('zoom-reset-btn').onclick = () => { Object.assign(state.camera, { x: 0, y: 0, zoom: 1 }); applyCamera(); };
+  viewport.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      return zoomAt(e.clientX, e.clientY, state.camera.zoom * Math.exp(-e.deltaY * 0.002));
+    }
+    if (e.target.closest('.widget')) return;
+    e.preventDefault();
+    state.camera.x -= e.deltaX;
+    state.camera.y -= e.deltaY;
+    applyCamera();
+  }, { passive: false });
+
+  const typing = () => document.activeElement.matches('textarea, input:not([type=range]):not([type=color]), select');
+  window.addEventListener('keydown', e => {
+    if (typing()) return;
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (e.code === 'Space') { e.preventDefault(); state.spaceHeld = true; syncMode(); }
+    if (mod && (k === 'z' || k === 'y')) {
+      e.preventDefault();
+      $(k === 'y' || e.shiftKey ? 'redo-btn' : 'undo-btn').click();
+    }
+  });
+  const releaseSpace = () => { state.spaceHeld = false; syncMode(); };
+  window.addEventListener('keyup', e => e.code === 'Space' && releaseSpace());
+  window.addEventListener('blur', releaseSpace);
+
+  /* -------------------- Widgets (with Touch Drag + Corner Resize Grip) -------------------- */
+  function makeContent(type, data) {
+    if (type === 'latex') {
+      const box = document.createElement('div');
+      const t = document.createElement('textarea');
+      const view = document.createElement('div');
+      box.style.cssText = 'display:flex;flex-direction:column;gap:8px;height:100%';
+      t.value = data.text || '';
+      t.style.cssText = 'flex:1;min-height:60px;font-family:ui-monospace,monospace;font-size:12px;';
+      const show = () => {
+        view.replaceChildren(...(data.text || '').split('\n').filter(l => l.trim()).map(l => {
+          const d = document.createElement('div');
+          const src = l.trim().replace(/^\\\[|\\\]$/g, '');
+          if (window.katex) katex.render(src, d, { throwOnError: false, displayMode: true });
+          else d.textContent = src;
+          return d;
+        }));
+      };
+      t.oninput = () => { data.text = t.value; show(); save(); };
+      box.append(view, t);
+      show();
+      return box;
+    }
+    if (type === 'note' || type === 'text') {
+      const t = document.createElement('textarea');
+      t.value = data.text || '';
+      t.placeholder = 'Write lesson notes, formulas, or lab steps…';
+      t.oninput = () => { data.text = t.value; save(); };
+      return t;
+    }
+    if (type === 'solid-3d') return makeSolid(data);
+    const el = document.createElement({ image: 'img', video: 'video', pdf: 'iframe' }[type]);
+    if (data.blob) el.src = URL.createObjectURL(data.blob);
+    if (type === 'video') el.controls = true;
+    if (type === 'pdf') el.style.cssText = 'width:100%;height:100%;border:0;border-radius:8px;';
+    return el;
+  }
+
+  function mount(w) { domLayer.appendChild(w.el); state.widgets.push(w); save(); }
+  function unmount(w) { measure(w); w.el.remove(); state.widgets = state.widgets.filter(o => o !== w); save(); }
+
+  function buildWidget(spec) {
+    const w = { ...spec };
+    const el = w.el = document.createElement('div');
+    el.className = 'widget' + (w.type === 'note' ? ' widget-sticky' : '');
+    Object.assign(el.style, { left: w.x + 'px', top: w.y + 'px', width: w.w + 'px', height: w.h + 'px' });
+    el.innerHTML = `<div class="widget-header"><span class="truncate pr-2"></span><span class="widget-actions"><button aria-label="Remove"><i data-lucide="x" class="w-4 h-4"></i></button></span></div><div class="widget-body"></div><div class="resize-handle" title="Drag to resize"></div>`;
+    const head = el.children[0];
+    const body = el.children[1];
+    const grip = el.children[2];
+
+    head.firstChild.textContent = w.title;
+    body.appendChild(makeContent(w.type, w.data));
+    head.querySelector('button').onclick = () => {
+      unmount(w);
+      record(() => mount(w), () => unmount(w));
+    };
+
+    const place = p => {
+      Object.assign(w, p);
+      el.style.left = p.x + 'px';
+      el.style.top = p.y + 'px';
+      save();
+    };
+    let drag;
+    head.onpointerdown = e => {
+      if (e.target.closest('button') || e.button) return;
+      e.stopPropagation();
+      drag = { sx: e.clientX, sy: e.clientY, x: w.x, y: w.y };
+      head.setPointerCapture(e.pointerId);
+    };
+    head.onpointermove = e => {
+      if (!drag) return;
+      place({
+        x: drag.x + (e.clientX - drag.sx) / state.camera.zoom,
+        y: drag.y + (e.clientY - drag.sy) / state.camera.zoom
+      });
+    };
+    head.onpointerup = head.onpointercancel = () => {
+      if (!drag) return;
+      const a = { x: drag.x, y: drag.y }, b = { x: w.x, y: w.y };
+      drag = null;
+      if (a.x !== b.x || a.y !== b.y) record(() => place(a), () => place(b));
+    };
+
+    let rsz;
+    grip.onpointerdown = e => {
+      e.stopPropagation();
+      e.preventDefault();
+      rsz = { sx: e.clientX, sy: e.clientY, w: el.offsetWidth, h: el.offsetHeight };
+      grip.setPointerCapture(e.pointerId);
+    };
+    grip.onpointermove = e => {
+      if (!rsz) return;
+      const nw = Math.max(170, Math.round(rsz.w + (e.clientX - rsz.sx) / state.camera.zoom));
+      const nh = Math.max(120, Math.round(rsz.h + (e.clientY - rsz.sy) / state.camera.zoom));
+      w.w = nw; w.h = nh;
+      el.style.width = nw + 'px';
+      el.style.height = nh + 'px';
+      save();
+    };
+    grip.onpointerup = grip.onpointercancel = () => { rsz = null; };
+
+    return w;
+  }
+
+  function addWidget(type, title, width, height, data) {
+    const c = state.camera;
+    const maxW = Math.min(width, viewport.clientWidth - 28);
+    const maxH = Math.min(height, viewport.clientHeight - 220);
+    const w = Math.max(170, maxW);
+    const h = Math.max(120, maxH);
+    const cx = (viewport.clientWidth / 2 - c.x) / c.zoom;
+    const cy = (viewport.clientHeight / 2 - c.y) / c.zoom;
+    const jitter = (state.widgets.length % 5) * 14;
+    const widget = buildWidget({
+      id: uid(),
+      type,
+      title,
+      x: cx - w / 2 + jitter,
+      y: cy - h / 2 + jitter,
+      w,
+      h,
+      data
+    });
+    mount(widget);
+    record(() => unmount(widget), () => mount(widget));
+    setTool('select');
+    refreshIcons();
+  }
+
+  $('add-note-btn').onclick = () => { closePopovers(); addWidget('note', 'Sticky Note', 240, 190, { text: '' }); };
+  $('add-asset-btn').onclick = () => { closePopovers(); $('asset-input').click(); };
+  $('asset-input').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.type.startsWith('image/')) addWidget('image', f.name, 300, 240, { blob: f });
+    else if (f.type.startsWith('video/')) addWidget('video', f.name, 320, 230, { blob: f });
+    else if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+      openPdfDrawer(true);
+      loadPdfFile(f);
+    } else addWidget('text', f.name, 300, 240, { text: await f.text() });
+  };
+
+  function makeSolid(data) {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    const mesh = buildSolidMesh(data.kind);
+    c.className = 'widget-3d-canvas';
+    c.width = 480;
+    c.height = 380;
+    data.rx ??= 0.45;
+    data.ry ??= 0.65;
+    const draw = () => {
+      const cy = Math.cos(data.ry), sy = Math.sin(data.ry), cx = Math.cos(data.rx), sx = Math.sin(data.rx);
+      const pts = mesh.v.map(([x, y, z]) => {
+        const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+        const p = 144 * 3.2 / (3.2 + y * sx + z1 * cx);
+        return [240 + x1 * p, 190 - (y * cx - z1 * sx) * p];
+      });
+      ctx.clearRect(0, 0, 480, 380);
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (const [a, b] of mesh.e) { ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); }
+      ctx.stroke();
+    };
+    let last;
+    c.onpointerdown = e => { e.stopPropagation(); last = e; c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => {
+      if (!last) return;
+      data.ry += (e.clientX - last.clientX) * 0.015;
+      data.rx += (e.clientY - last.clientY) * 0.015;
+      last = e;
+      draw();
+      save();
+    };
+    c.onpointerup = c.onpointercancel = () => last = null;
+    draw();
+    return c;
+  }
+
+  document.querySelectorAll('#solids-grid button').forEach(btn => {
+    btn.onclick = () => {
+      closePopovers();
+      addWidget('solid-3d', '3D: ' + btn.dataset.label, 250, 220, { kind: btn.dataset.solid });
+    };
+  });
+
+  /* -------------------- MuPDF Right Drawer & Page Renderer -------------------- */
+  let mupdfLib = null;
+  let pdfState = { doc: null, name: '', count: 0, file: null };
+
+  function openPdfDrawer(open) {
+    closePopovers();
+    toggleSlidesDrawer(false);
+    $('pdf-drawer').classList.toggle('translate-x-full', !open);
+    $('pdf-backdrop').classList.toggle('hidden', !open);
+  }
+
+  function setPdfStatus(msg, busy = true) {
+    const box = $('pdf-status');
+    if (!msg) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    $('pdf-status-text').textContent = msg;
+    const icon = box.querySelector('svg, i');
+    if (icon) icon.classList.toggle('animate-spin', busy);
+  }
+
+  async function ensureMuPDF() {
+    if (mupdfLib) return mupdfLib;
+    const urls = [
+      'https://esm.sh/mupdf',
+      'https://cdn.jsdelivr.net/npm/mupdf/+esm'
+    ];
+    let lastErr;
+    for (const url of urls) {
+      try {
+        mupdfLib = await import(url);
+        return mupdfLib;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('MuPDF could not be loaded.');
+  }
+
+  async function renderPdfPageToBlob(doc, pageIndex, scale = 1.5) {
+    const page = doc.loadPage(pageIndex);
+    const matrix = mupdfLib.Matrix.scale(scale, scale);
+    const pixmap = page.toPixmap(matrix, mupdfLib.ColorSpace.DeviceRGB, false, true);
+    const pngBytes = pixmap.asPNG();
+    const width = pixmap.getWidth();
+    const height = pixmap.getHeight();
+    pixmap.destroy?.();
+    page.destroy?.();
+    return {
+      blob: new Blob([pngBytes], { type: 'image/png' }),
+      width,
+      height
+    };
+  }
+
+  function addCenteredImageWidget(title, blob, naturalW, naturalH) {
+    const c = state.camera;
+    const maxW = Math.min(viewport.clientWidth * 0.84, 760) / c.zoom;
+    const maxH = Math.min(viewport.clientHeight * 0.62, 620) / c.zoom;
+    const ratio = Math.min(maxW / naturalW, maxH / naturalH, 1.5);
+    const w = Math.max(200, Math.round(naturalW * ratio));
+    const h = Math.max(160, Math.round(naturalH * ratio));
+    const cx = (viewport.clientWidth / 2 - c.x) / c.zoom;
+    const cy = (viewport.clientHeight / 2 - c.y) / c.zoom;
+
+    const widget = buildWidget({
+      id: uid(),
+      type: 'image',
+      title,
+      x: cx - w / 2,
+      y: cy - h / 2,
+      w,
+      h,
+      data: { blob }
+    });
+    mount(widget);
+    record(() => unmount(widget), () => mount(widget));
+    setTool('select');
+    refreshIcons();
+  }
+
+  async function loadPdfFile(file) {
+    if (!file) return;
+    pdfState.file = file;
+    pdfState.name = file.name;
+    $('pdf-filename').textContent = file.name;
+    $('pdf-page-count').textContent = 'Loading…';
+    $('render-all-slides-btn').disabled = true;
+    const grid = $('pdf-pages-grid');
+    grid.innerHTML = '';
+
+    try {
+      setPdfStatus('Loading MuPDF engine…', true);
+      const mupdf = await ensureMuPDF();
+      setPdfStatus('Parsing PDF pages…', true);
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const doc = mupdf.Document.openDocument(buf, 'application/pdf');
+      const count = doc.countPages();
+
+      pdfState.doc = doc;
+      pdfState.count = count;
+      $('pdf-page-count').textContent = `${count} page${count === 1 ? '' : 's'}`;
+      $('render-all-slides-btn').disabled = count === 0;
+
+      for (let i = 0; i < count; i++) {
+        setPdfStatus(`Rendering thumbnail ${i + 1} / ${count}…`, true);
+        const { blob } = await renderPdfPageToBlob(doc, i, 0.55);
+        const url = URL.createObjectURL(blob);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'group relative bg-slate-50 border border-slate-200 hover:border-violet-500 rounded-2xl overflow-hidden p-2 flex flex-col gap-2 text-left transition-all shadow-sm active:scale-[0.98] w-full';
+        card.innerHTML = `
+          <div class="relative w-full aspect-[4/3] sm:aspect-[3/4] bg-white rounded-xl overflow-hidden flex items-center justify-center border border-slate-100">
+            <img src="${url}" alt="Page ${i + 1}" class="w-full h-full object-contain" />
+            <span class="absolute top-2 left-2 text-xs font-bold px-2 py-0.5 rounded-md bg-slate-900/80 text-white">${i + 1}</span>
+          </div>
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold text-slate-700 group-hover:text-violet-700 truncate">Page ${i + 1}</span>
+            <span class="text-[11px] text-violet-600 font-medium">Tap to place</span>
+          </div>
+        `;
+        card.onclick = async () => {
+          try {
+            setPdfStatus(`Rendering Page ${i + 1}…`, true);
+            const hi = await renderPdfPageToBlob(doc, i, 2.0);
+            addCenteredImageWidget(`${file.name} — p.${i + 1}`, hi.blob, hi.width, hi.height);
+            setPdfStatus('');
+            openPdfDrawer(false);
+            toast(`Added Page ${i + 1} to canvas`);
+          } catch (err) {
+            console.error(err);
+            setPdfStatus('Failed to render page.', false);
+            toast('Could not render PDF page.');
+          }
+        };
+        grid.appendChild(card);
+      }
+
+      setPdfStatus('');
+      toast(`Loaded ${count} page${count === 1 ? '' : 's'} with MuPDF`);
+    } catch (err) {
+      console.error(err);
+      $('pdf-page-count').textContent = 'MuPDF unavailable';
+      setPdfStatus('Could not load MuPDF. Check your connection or embed the PDF directly.', false);
+      grid.innerHTML = `
+        <div class="col-span-full text-center py-8 px-4">
+          <p class="text-xs text-slate-600 mb-3">MuPDF WASM could not be loaded (offline or blocked CDN). You can still embed this PDF as a board widget.</p>
+          <button id="pdf-fallback-embed-btn" class="px-4 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold rounded-xl">Embed PDF Widget</button>
+        </div>
+      `;
+      const fb = $('pdf-fallback-embed-btn');
+      if (fb) fb.onclick = () => { addWidget('pdf', file.name, 340, 420, { blob: file }); openPdfDrawer(false); };
+    }
+  }
+
+  async function renderAllPdfAsSlides() {
+    if (!pdfState.doc || !pdfState.count) return;
+    const btn = $('render-all-slides-btn');
+    btn.disabled = true;
+    syncActiveSlideToDeck();
+
+    let firstNewSlide = null;
+    try {
+      for (let i = 0; i < pdfState.count; i++) {
+        setPdfStatus(`Importing slide ${i + 1} / ${pdfState.count}…`, true);
+        const hi = await renderPdfPageToBlob(pdfState.doc, i, 1.8);
+        const slide = createEmptySlide(`${pdfState.name.replace(/\.pdf$/i, '')} p.${i + 1}`);
+        const maxW = Math.min(viewport.clientWidth * 0.86, 820);
+        const maxH = Math.min(viewport.clientHeight * 0.64, 660);
+        const ratio = Math.min(maxW / hi.width, maxH / hi.height, 1.5);
+        const w = Math.max(200, Math.round(hi.width * ratio));
+        const h = Math.max(160, Math.round(hi.height * ratio));
+        slide.widgets.push({
+          id: uid(),
+          type: 'image',
+          title: `Page ${i + 1}`,
+          x: Math.round((viewport.clientWidth - w) / 2),
+          y: Math.round((viewport.clientHeight - h) / 2),
+          w,
+          h,
+          data: { blob: hi.blob }
+        });
+        state.slides.push(slide);
+        if (!firstNewSlide) firstNewSlide = slide;
+      }
+      if (firstNewSlide) {
+        loadSlideIntoView(firstNewSlide);
+        save();
+        toast(`Created ${pdfState.count} slide${pdfState.count === 1 ? '' : 's'} from PDF`);
+      }
+      setPdfStatus('');
+      openPdfDrawer(false);
+    } catch (err) {
+      console.error(err);
+      setPdfStatus('Error importing slides.', false);
+      toast('Failed to render all pages as slides.');
+    } finally {
+      btn.disabled = !pdfState.count;
+    }
+  }
+
+  $('pdf-drawer-toggle-btn').onclick = () => openPdfDrawer(true);
+  $('close-pdf-btn').onclick = () => openPdfDrawer(false);
+  $('pdf-backdrop').onclick = () => openPdfDrawer(false);
+  $('pdf-upload-btn').onclick = () => $('pdf-input').click();
+  $('pdf-empty-upload-btn').onclick = () => $('pdf-input').click();
+  $('pdf-input').onchange = e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) loadPdfFile(f);
+  };
+  $('render-all-slides-btn').onclick = renderAllPdfAsSlides;
+
+  /* -------------------- Handwriting Recognition (TrOCR / LaTeX) -------------------- */
+  const readers = {};
+  let reading = false;
+  function loadReader(math) {
+    const id = math ? 'onnx-community/latex_finetuned-ONNX' : 'Xenova/trocr-small-handwritten';
+    readers[id] ??= import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1')
+      .then(t => t.pipeline('image-to-text', id, { dtype: 'q8' }))
+      .catch(e => { delete readers[id]; throw e; });
+    return readers[id];
+  }
+  function bounds(list) {
+    const p = list.flatMap(s => s.points), xs = p.map(q => q.x), ys = p.map(q => q.y);
+    const low = a => a.reduce((m, v) => Math.min(m, v));
+    const high = a => a.reduce((m, v) => Math.max(m, v));
+    return { x1: low(xs), y1: low(ys), x2: high(xs), y2: high(ys) };
+  }
+  function splitLines(strokes, math) {
+    const items = strokes.map(s => ({ s, ...bounds([s]) }));
+    const hs = items.map(i => i.y2 - i.y1).sort((a, b) => a - b);
+    const pad = Math.max(8, hs[hs.length >> 1] * (math ? 0.6 : 0.3));
+    const lines = [];
+    for (const i of items.sort((a, b) => (a.y1 + a.y2) - (b.y1 + b.y2))) {
+      const mid = (i.y1 + i.y2) / 2, L = lines.at(-1);
+      if (L && mid <= L.y2 + pad) { L.items.push(i); L.y2 = Math.max(L.y2, i.y2); L.y1 = Math.min(L.y1, i.y1); }
+      else lines.push({ items: [i], y1: i.y1, y2: i.y2 });
+    }
+    return lines.map(L => {
+      const height = Math.max(24, L.y2 - L.y1), chunks = [];
+      let c, right;
+      for (const i of L.items.sort((a, b) => a.x1 - b.x1)) {
+        if (!c || (!math && i.x1 - right > height * 0.35 && right - c[0].x1 > height * 5)) { chunks.push(c = []); right = i.x2; }
+        c.push(i);
+        right = Math.max(right, i.x2);
+      }
+      return chunks.map(c => c.map(i => i.s));
+    });
+  }
+  function lineImage(strokes) {
+    const set = new Set(strokes), b = bounds(strokes), pad = 16;
+    const k = Math.min(4, 96 / Math.max(24, b.y2 - b.y1));
+    const ink = document.createElement('canvas');
+    ink.width = (b.x2 - b.x1) * k + pad * 2;
+    ink.height = (b.y2 - b.y1) * k + pad * 2;
+    const g = ink.getContext('2d');
+    g.setTransform(k, 0, 0, k, pad - b.x1 * k, pad - b.y1 * k);
+    for (const s of state.shapes) if (set.has(s) || s.type === 'eraser') drawShape(g, { ...s, color: '#000' });
+    g.globalCompositeOperation = 'destination-over';
+    g.fillStyle = '#fff';
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillRect(0, 0, ink.width, ink.height);
+    return ink.toDataURL();
+  }
+  async function recognise(r, math) {
+    if (reading) return toast('Still reading the last selection.');
+    const inside = v => (a, b) => v >= Math.min(a, b) && v <= Math.max(a, b);
+    const picked = state.shapes.filter(s => {
+      if (s.type !== 'pen') return false;
+      const b = bounds([s]);
+      return inside((b.x1 + b.x2) / 2)(r.x1, r.x2) && inside((b.y1 + b.y2) / 2)(r.y1, r.y2);
+    });
+    if (!picked.length) return toast('No pen writing inside the box.');
+    reading = true;
+    try {
+      toast('Reading… first use downloads the AI model.');
+      const read = await loadReader(math), text = [];
+      for (const line of splitLines(picked, math)) {
+        const words = [];
+        for (const chunk of line) words.push((await read(lineImage(chunk), { max_new_tokens: 256 }))[0].generated_text.trim());
+        text.push(math ? `\\[ ${words.join(' ')} \\]` : words.join(' '));
+      }
+      if (!picked.every(s => state.shapes.includes(s))) return toast('Writing changed; nothing converted.');
+      const b = bounds(picked);
+      const w = buildWidget({
+        id: uid(),
+        type: math ? 'latex' : 'note',
+        title: math ? 'LaTeX' : 'Converted text',
+        x: b.x1,
+        y: b.y1,
+        w: Math.max(260, b.x2 - b.x1 + 40),
+        h: Math.max(math ? 220 : 140, b.y2 - b.y1 + 60),
+        data: { text: text.join('\n') }
+      });
+      let old;
+      const redo = () => { old = state.shapes; state.shapes = old.filter(s => !picked.includes(s)); mount(w); };
+      record(() => { unmount(w); state.shapes = old; }, redo);
+      redo();
+      renderBoard();
+      setTool('select');
+      refreshIcons();
+      toast('Converted! Check the text for accuracy.');
+    } catch (e) {
+      console.error(e);
+      toast('Could not convert. Check your internet connection.');
+    } finally { reading = false; }
+  }
+
+  /* -------------------- Exports -------------------- */
+  function compose() {
+    const boxes = state.widgets.map(measure).map(w => [w.x, w.y, w.x + w.w, w.y + w.h]);
+    for (const s of state.shapes) {
+      if (s.type === 'eraser') continue;
+      for (const p of s.points || [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }]) {
+        boxes.push([p.x - s.size, p.y - s.size, p.x + s.size, p.y + s.size]);
+      }
+    }
+    if (!boxes.length) boxes.push([0, 0, 800, 600]);
+    const low = i => boxes.reduce((m, b) => Math.min(m, b[i]), Infinity);
+    const high = i => boxes.reduce((m, b) => Math.max(m, b[i]), -Infinity);
+    const x = low(0) - 24, y = low(1) - 24, bw = high(2) - x + 24, bh = high(3) - y + 24;
+    const k = Math.min(2, 4000 / Math.max(bw, bh));
+    const make = () => {
+      const c = document.createElement('canvas');
+      c.width = bw * k;
+      c.height = bh * k;
+      const g = c.getContext('2d');
+      g.setTransform(k, 0, 0, k, -x * k, -y * k);
+      return [c, g];
+    };
+    const [out, g] = make(), [ink, ig] = make();
+    g.fillStyle = '#f8fafc';
+    g.fillRect(x, y, bw, bh);
+    for (const w of state.widgets) {
+      g.save();
+      g.beginPath();
+      g.rect(w.x, w.y, w.w, w.h);
+      g.clip();
+      g.fillStyle = w.type === 'note' ? '#fef9c3' : '#ffffff';
+      g.fillRect(w.x, w.y, w.w, w.h);
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 2;
+      g.strokeRect(w.x, w.y, w.w, w.h);
+      g.fillStyle = '#0f172a';
+      g.font = '600 12px Inter, system-ui';
+      g.fillText(w.title, w.x + 10, w.y + 20);
+      g.font = '13px Inter, system-ui';
+      const m = w.el.querySelector('img, video, canvas');
+      const area = [w.x + 10, w.y + 38, w.w - 20, w.h - 48];
+      if (m) {
+        const mw = m.naturalWidth || m.videoWidth || m.width;
+        const mh = m.naturalHeight || m.videoHeight || m.height;
+        const f = Math.min(area[2] / mw, area[3] / mh);
+        try { g.drawImage(m, area[0] + (area[2] - mw * f) / 2, area[1] + (area[3] - mh * f) / 2, mw * f, mh * f); } catch {}
+      } else if (w.type === 'pdf') {
+        g.fillText('PDF (file included in ZIP export)', area[0], area[1] + 14);
+      } else {
+        let ty = area[1] + 14;
+        for (const para of (w.data.text || '').split('\n')) {
+          let line = '';
+          for (const ch of para) {
+            if (g.measureText(line + ch).width > area[2]) { g.fillText(line, area[0], ty); ty += 18; line = ''; }
+            line += ch;
+          }
+          g.fillText(line, area[0], ty);
+          ty += 18;
+          if (ty > w.y + w.h) break;
+        }
+      }
+      g.restore();
+    }
+    state.shapes.forEach(s => drawShape(ig, s));
+    g.drawImage(ink, x, y, bw, bh);
+    return out;
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Exported ' + name);
+  }
+
+  $('export-html-btn').onclick = () => {
+    closePopovers();
+    const s = activeSlide();
+    const notes = state.widgets.filter(w => 'text' in w.data).map(w => `<h3>${esc(w.title)}</h3><pre>${esc(w.data.text)}</pre>`).join('');
+    download(new Blob([`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(s.name)} — ScienceBoard</title><style>body{font-family:Inter,system-ui;max-width:1100px;margin:24px auto;padding:0 16px;color:#0f172a}img{max-width:100%;border-radius:12px;border:1px solid #e2e8f0}pre{white-space:pre-wrap;background:#f8fafc;padding:12px;border-radius:8px}</style><h1>${esc(s.name)}</h1><img src="${compose().toDataURL()}" alt="Whiteboard snapshot">${notes}`], { type: 'text/html' }), 'science-slide.html');
+  };
+
+  $('export-pdf-btn').onclick = () => {
+    closePopovers();
+    if (!window.jspdf) return toast('PDF library did not load.');
+    const c = compose(), format = [c.width, c.height];
+    const pdf = new window.jspdf.jsPDF({ orientation: c.width > c.height ? 'l' : 'p', unit: 'px', format, hotfixes: ['px_scaling'] });
+    pdf.addImage(c.toDataURL(), 'PNG', 0, 0, ...format);
+    download(pdf.output('blob'), 'science-slide.pdf');
+  };
+
+  $('export-zip-btn').onclick = async () => {
+    closePopovers();
+    if (!window.JSZip) return toast('ZIP library did not load.');
+    syncActiveSlideToDeck();
+    const zip = new JSZip();
+    const deck = state.slides.map(slide => ({
+      id: slide.id,
+      name: slide.name,
+      camera: slide.camera,
+      shapes: slide.shapes,
+      widgets: (slide.widgets || []).map(w => {
+        if (!w.data || !w.data.blob) return w;
+        const file = `assets/${slide.id}-${w.id}-${w.title.replace(/[\\/]/g, '_')}`;
+        zip.file(file, w.data.blob);
+        return { ...w, data: { file } };
+      })
+    }));
+    zip.file('board.json', JSON.stringify({ version: 3, activeSlideId: state.activeSlideId, slides: deck }, null, 2));
+    zip.file('preview.png', compose().toDataURL().split(',')[1], { base64: true });
+    download(await zip.generateAsync({ type: 'blob' }), 'science-deck.zip');
+  };
+
+  /* -------------------- Bootstrap -------------------- */
+  (async () => {
+    refreshIcons();
+    try {
+      db = await openDB();
+      const saved = await new Promise((res, rej) => {
+        const r = db.transaction('board').objectStore('board').get('current');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      if (saved && Array.isArray(saved.slides) && saved.slides.length) {
+        state.slides = saved.slides.map(s => ({
+          id: s.id,
+          name: s.name || 'Slide',
+          camera: s.camera || { x: 0, y: 0, zoom: 1 },
+          shapes: s.shapes || [],
+          widgets: s.widgets || [],
+          undoStack: [],
+          redoStack: []
+        }));
+        const initial = state.slides.find(s => s.id === saved.activeSlideId) || state.slides[0];
+        loadSlideIntoView(initial);
+      } else if (saved && (saved.shapes || saved.widgets)) {
+        const migrated = {
+          id: uid(),
+          name: 'Slide 1',
+          camera: saved.camera || { x: 0, y: 0, zoom: 1 },
+          shapes: saved.shapes || [],
+          widgets: saved.widgets || [],
+          undoStack: [],
+          redoStack: []
+        };
+        state.slides = [migrated];
+        loadSlideIntoView(migrated);
+      } else {
+        const first = createEmptySlide('Slide 1');
+        state.slides = [first];
+        loadSlideIntoView(first);
+      }
+      ready = true;
+    } catch {
+      db = null;
+      const first = createEmptySlide('Slide 1');
+      state.slides = [first];
+      loadSlideIntoView(first);
+      toast('Autosave unavailable in this browser.');
+    }
+    resizeCanvases();
+    applyCamera();
+    setTool(state.tool);
+    updateUI();
+    renderSlidesUI();
+    refreshIcons();
+  })();
+})();
+  </script>
+</body>
+</html>
