@@ -1114,6 +1114,7 @@
     redo();
   }
   function drawShape(ctx, s) {
+    if (!s || s.type === 'text') return;
     if (s.type === 'erase-area') { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.fill(areaPath(s)); ctx.restore(); return; }
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = s.size || 3;
     const erasing = s.type === 'eraser';
@@ -1397,32 +1398,103 @@
     const c = state.camera;
     const x0 = -c.x / c.zoom, y0 = -c.y / c.zoom;
     const x1 = (w - c.x) / c.zoom, y1 = (h - c.y) / c.zoom;
+
     ctx.save();
     const isNight = document.body.classList.contains('night');
     const minor = isNight ? 'rgba(148,163,184,0.16)' : 'rgba(100,116,139,0.20)';
     const axis = isNight ? 'rgba(226,232,240,0.65)' : 'rgba(15,23,42,0.55)';
+    const labelColor = isNight ? 'rgba(226,232,240,0.75)' : 'rgba(30,41,59,0.72)';
+
+    ctx.font = `${11 / c.zoom}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = labelColor;
+
     if (state.boardBg === 'cartesian') {
       const step = 40;
-      ctx.strokeStyle = minor; ctx.lineWidth = 1 / c.zoom;
+      ctx.strokeStyle = minor;
+      ctx.lineWidth = 1 / c.zoom;
       ctx.beginPath();
-      for (let gx = Math.floor(x0 / step) * step; gx <= x1; gx += step) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
-      for (let gy = Math.floor(y0 / step) * step; gy <= y1; gy += step) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+      for (let gx = Math.floor(x0 / step) * step; gx <= x1; gx += step) {
+        ctx.moveTo(gx, y0); ctx.lineTo(gx, y1);
+      }
+      for (let gy = Math.floor(y0 / step) * step; gy <= y1; gy += step) {
+        ctx.moveTo(x0, gy); ctx.lineTo(x1, gy);
+      }
       ctx.stroke();
-      ctx.strokeStyle = axis; ctx.lineWidth = 2 / c.zoom;
-      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x1, 0); ctx.moveTo(0, y0); ctx.lineTo(0, y1); ctx.stroke();
+
+      // Primary axes
+      ctx.strokeStyle = axis;
+      ctx.lineWidth = 2 / c.zoom;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0); ctx.lineTo(x1, 0);
+      ctx.moveTo(0, y0); ctx.lineTo(0, y1);
+      ctx.stroke();
+
+      // Numbers along X axis
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let gx = Math.floor(x0 / step) * step; gx <= x1; gx += step) {
+        if (gx === 0) continue;
+        ctx.fillText(String(gx / step), gx, 6 / c.zoom);
+      }
+
+      // Numbers along Y axis (up = positive)
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let gy = Math.floor(y0 / step) * step; gy <= y1; gy += step) {
+        if (gy === 0) continue;
+        ctx.fillText(String(-gy / step), -6 / c.zoom, gy);
+      }
+
+      // Origin label
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('0', -5 / c.zoom, 5 / c.zoom);
+
     } else if (state.boardBg === 'polar') {
-      const maxR = Math.max(Math.hypot(x0, y0), Math.hypot(x1, y0), Math.hypot(x0, y1), Math.hypot(x1, y1));
+      const maxR = Math.min(
+        Math.max(Math.hypot(x0, y0), Math.hypot(x1, y0), Math.hypot(x0, y1), Math.hypot(x1, y1)),
+        2400
+      );
       const rStep = 60;
-      ctx.strokeStyle = minor; ctx.lineWidth = 1 / c.zoom;
-      for (let r = rStep; r <= Math.min(maxR, 2400); r += rStep) {
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+      // Concentric rings + radius numbers
+      ctx.strokeStyle = minor;
+      ctx.lineWidth = 1 / c.zoom;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      for (let r = rStep; r <= maxR; r += rStep) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText(String(r / rStep), r + 4 / c.zoom, -4 / c.zoom);
       }
-      for (let a = 0; a < 360; a += 30) {
-        const rad = a * Math.PI / 180;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(rad) * Math.min(maxR, 2400), Math.sin(rad) * Math.min(maxR, 2400)); ctx.stroke();
+
+      // 15° radial lines + counter-clockwise degree labels
+      const labelR = Math.min(Math.floor(maxR / rStep) * rStep, 480) + 16 / c.zoom;
+      for (let a = 0; a < 360; a += 15) {
+        const rad = -a * Math.PI / 180;
+        const isMajor = a % 45 === 0;
+        ctx.strokeStyle = isMajor
+          ? (isNight ? 'rgba(148,163,184,0.32)' : 'rgba(71,85,105,0.32)')
+          : minor;
+        ctx.lineWidth = (isMajor ? 1.2 : 0.8) / c.zoom;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(rad) * maxR, Math.sin(rad) * maxR);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${a}°`, Math.cos(rad) * labelR, Math.sin(rad) * labelR);
       }
-      ctx.strokeStyle = axis; ctx.lineWidth = 2 / c.zoom;
-      ctx.beginPath(); ctx.moveTo(-2400, 0); ctx.lineTo(2400, 0); ctx.moveTo(0, -2400); ctx.lineTo(0, 2400); ctx.stroke();
+
+      // Primary axes
+      ctx.strokeStyle = axis;
+      ctx.lineWidth = 2 / c.zoom;
+      ctx.beginPath();
+      ctx.moveTo(-2400, 0); ctx.lineTo(2400, 0);
+      ctx.moveTo(0, -2400); ctx.lineTo(0, 2400);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1678,6 +1750,9 @@
   }
 
   viewport.addEventListener('pointerdown', e => {
+    // Allow native PDF text selection without starting a draw/shape action
+    if (state.tool === 'text' && !state.spaceHeld && e.button !== 1) return;
+
     const onBoard = e.target === activeCanvas || e.target === viewport;
     if (e.button === 2 || (!onBoard && e.button !== 1)) return;
 
@@ -1772,7 +1847,7 @@
       if (e.type === 'pointerup') recognise(s, s.type === 'tex');
     } else if (s?.type === 'erase-area') {
       if (e.type === 'pointerup') eraseArea(s);
-    } else if (s && (s.points || s.x1 !== s.x2 || s.y1 !== s.y2)) {
+    } else if (s && s.type !== 'text' && (s.points || s.x1 !== s.x2 || s.y1 !== s.y2)) {
       state.shapes.push(s);
       record(() => state.shapes.pop(), () => state.shapes.push(s));
     }
@@ -2486,15 +2561,34 @@
   let proofReader;
   function loadProof() {
     proofReader ??= (async () => {
-      if (!navigator.gpu || !await navigator.gpu.requestAdapter()) throw new Error('WebGPU is not available in this browser');
+      if (!/^https?:$/.test(location.protocol)) throw new Error(`Page opened as ${location.protocol}// . Serve it over HTTPS or localhost`);
+      if (!navigator.gpu) throw new Error('This browser has no WebGPU. Try the latest Chrome or Edge over HTTPS');
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) throw new Error('No WebGPU adapter. The GPU may be blocked or unsupported');
+      if (!adapter.features.has('shader-f16')) throw new Error('This GPU lacks shader-f16, which GLM-OCR (q4f16) needs');
+      const space = await navigator.storage?.estimate?.().catch(() => null);
+      const freeMB = space ? Math.round((space.quota - space.usage) / 1e6) : null;
+      navigator.storage?.persist?.().catch(() => {});
       const t = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.0.0');
       const id = 'onnx-community/GLM-OCR-ONNX';
-      const progress = x => { if (x.status === 'progress') setModelStatus('proof', `${x.file.split('/').pop()}: ${Math.round(x.progress)}%`); };
+      let hasTotal = false;
+      const progress = x => {
+        if (x.status === 'progress_total') { hasTotal = true; setModelStatus('proof', `Downloading: ${Math.round(x.progress)}% of all files`); }
+        else if (x.status === 'progress' && !hasTotal) setModelStatus('proof', `${x.file.split('/').pop()}: ${Math.round(x.progress)}%`);
+      };
+      if (freeMB !== null && freeMB < 800) console.warn(`Only ${freeMB} MB of browser storage free; the model may not be cached`);
       const processor = await t.AutoProcessor.from_pretrained(id, { progress_callback: progress });
       const model = await t.AutoModelForImageTextToText.from_pretrained(id, { dtype: 'q4f16', device: 'webgpu', progress_callback: progress });
       setModelStatus('proof', 'Ready');
       return { t, processor, model };
-    })().catch(e => { proofReader = null; setModelStatus('proof', 'Failed: ' + String(e.message || e).slice(0, 120)); throw e; });
+    })().catch(e => {
+      proofReader = null;
+      const msg = String(e?.message || e);
+      setModelStatus('proof', 'Failed: ' + msg);
+      $('status-proof').style.overflowWrap = 'anywhere';
+      toast('GLM-OCR failed: ' + msg.slice(0, 160));
+      throw e;
+    });
     return proofReader;
   }
   async function typeProof(strokes) {
