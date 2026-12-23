@@ -32,6 +32,7 @@
   <!-- KaTeX, jsPDF, JSZip -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.12.6/dist/latex.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 
@@ -67,6 +68,16 @@
       background-size: 24px 24px;
       touch-action: none;
     }
+
+    body #viewport.plain { background-image: none !important; }
+
+    #board-settings:not(.hidden) { display: flex; animation: drawer-in .2s ease-out; }
+    @keyframes drawer-in { from { transform: translateX(-100%); } }
+    @media (prefers-reduced-motion: reduce) { #board-settings:not(.hidden) { animation: none; } }
+    body.night #board-settings, body.night #board-settings select { background:#172033; color:#e2e8f0; border-color:#334155; }
+    .tex-doc ul, .tex-doc ol { padding-left: 1.5em; } .tex-doc .p { margin: .4em 0; }
+
+    .shape-choice { padding:10px 4px; border-radius:10px; font-size:11px; } .shape-choice:hover { background:#f5f3ff; }
 
     /* Synchronized layers */
     #dom-layer {
@@ -231,6 +242,80 @@
       transform: scale(1.1);
     }
 
+    .shape-choice { padding:8px 4px; border-radius:9px; font-size:11px; color:#475569; background:#f8fafc; }
+    .shape-choice:hover { background:#ede9fe; color:#6d28d9; }
+    .widget, .widget textarea, .widget [data-rendered-text] { user-select:text; -webkit-user-select:text; }
+    .widget [data-rendered-text] { pointer-events:auto; cursor:text; }
+    body.night, body.night #viewport { background-color:#0b1220; color:#e2e8f0; }
+    body.night #viewport { background-image:radial-gradient(#334155 1.1px, transparent 1.1px); }
+    body.night .widget { background:#172033; border-color:#334155; color:#e2e8f0; }
+    body.night .widget-header { background:#1e293b; border-color:#334155; color:#e2e8f0; }
+    body.night .widget textarea { color:#e2e8f0; }
+    body.night .top-bar-left, body.night .top-bar-right > button, body.night .joint-slide-zoom-bar, body.night .bottom-dock-wrap nav, body.night #stroke-popover, body.night #solids-popover, body.night #shapes-popover, body.night #export-menu { background:rgba(15,23,42,.96); border-color:#334155; color:#e2e8f0; }
+    body.night .top-bar-left button, body.night .joint-slide-zoom-bar button, body.night .joint-slide-zoom-bar span, body.night #theme-toggle-btn { color:#e2e8f0; }
+    body.night .widget-sticky { background:#3b3215; border-color:#a16207; }
+    body.night .widget-sticky .widget-header { background:#514116; color:#fde68a; }
+    body.night #slides-drawer, body.night #pdf-drawer { background:#111c2e; border-color:#334155; color:#e2e8f0; }
+    body.night #slides-drawer button, body.night #pdf-drawer button { color:inherit; }
+    body.night .shape-choice, body.night select { background:#1e293b; border-color:#475569; color:#e2e8f0; }
+
+    /* Background PDF slide image (annotatable beneath canvas ink) */
+    .slide-bg-image {
+      position: absolute;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+    }
+    .pdf-text-layer { position:absolute; overflow:hidden; }
+    .pdf-text-layer span { position:absolute; white-space:pre; line-height:1; color:transparent; transform-origin:0 0; font-family:sans-serif; user-select:none; -webkit-user-select:none; }
+    body.textmode .pdf-text-layer span { pointer-events:auto; cursor:text; user-select:text; -webkit-user-select:text; -webkit-touch-callout:default; }
+    .pdf-text-layer span::selection { background:rgba(124,58,237,.35); }
+    #text-bar { position:fixed; left:50%; top:calc(72px + env(safe-area-inset-top,0px)); transform:translateX(-50%); z-index:240; display:none; gap:2px; padding:4px; border-radius:999px; background:#6d28d9; box-shadow:0 8px 24px rgba(15,23,42,.3); }
+    #text-bar button { padding:8px 16px; border-radius:999px; color:#fff; font:600 13px sans-serif; white-space:nowrap; }
+    #text-bar button:active { background:#4c1d95; }
+    body.textmode #text-bar { display:flex; }
+
+    /* Dock sub-popovers */
+    #ink-popover:not(.hidden), #eraser-popover:not(.hidden) { display: flex; }
+
+    /* Presenter / Full-screen chrome hiding */
+    body.presenter .top-bar-left,
+    body.presenter .top-bar-right,
+    body.presenter .joint-slide-zoom-bar,
+    body.presenter .bottom-dock-wrap,
+    body.presenter #slides-drawer,
+    body.presenter #pdf-drawer,
+    body.presenter #board-settings,
+    body.presenter #slides-backdrop,
+    body.presenter #pdf-backdrop { display: none !important; }
+    #presenter-exit-pill {
+      position: fixed;
+      top: calc(var(--sat) + 12px);
+      right: calc(var(--sar) + 12px);
+      z-index: 250;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    body.presenter #presenter-exit-pill { display: inline-flex; }
+    .widget.locked { border-style: dashed; border-color: #94a3b8; }
+    .widget.locked .widget-header { cursor: default; }
+    .widget.locked .resize-handle { display: none; }
+    #overview-modal:not(.hidden) { display: flex; }
+    body.night #overview-modal > div { background: #111c2e; border-color: #334155; color: #e2e8f0; }
+
     /* Toast */
     #toast {
       position: fixed;
@@ -291,6 +376,33 @@
     <canvas id="active-canvas"></canvas>
   </main>
 
+  <!-- Presenter Mode Exit Pill -->
+  <button id="presenter-exit-pill" title="Exit Presenter Mode (P or Esc)">
+    <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i>
+    <span>Presenter Mode · Press P</span>
+  </button>
+
+  <!-- Slide Overview Grid Modal -->
+  <div id="overview-modal" class="hidden fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl shadow-figjam-lg w-full max-w-4xl max-h-[82dvh] flex flex-col overflow-hidden">
+      <div class="h-14 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 font-bold text-slate-800">
+          <i data-lucide="layout-grid" class="w-4 h-4 text-violet-600"></i>
+          <span>Slide Overview Grid</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="overview-add-slide-btn" class="h-9 px-3 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Slide
+          </button>
+          <button id="close-overview-btn" class="w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="overview-grid" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 content-start"></div>
+    </div>
+  </div>
+
   <!-- Floating Top-Left Pill: Brand + Undo / Redo / Clear -->
   <header class="top-bar-left fixed z-50 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-figjam p-1 max-w-[calc(100vw-116px)]">
     <button id="brand-slides-btn" class="flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-slate-100 transition-colors shrink-0 min-w-[40px] min-h-[40px] justify-center" title="Open Slides Drawer">
@@ -340,9 +452,17 @@
         </button>
         <div class="my-1 border-t border-slate-100"></div>
         <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Full Deck Backup</div>
+        <button id="export-blank-pdf-btn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+          <i data-lucide="file-minus" class="w-4 h-4 text-amber-600"></i>
+          <span>Export Blank Handout (PDF)</span>
+        </button>
         <button id="export-zip-btn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 transition-colors">
           <i data-lucide="archive" class="w-4 h-4 text-emerald-600"></i>
           <span>Export Deck (.ZIP)</span>
+        </button>
+        <button id="import-zip-btn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+          <i data-lucide="folder-up" class="w-4 h-4 text-blue-600"></i>
+          <span>Import Deck (.ZIP)</span>
         </button>
       </div>
     </div>
@@ -376,7 +496,45 @@
     <button id="zoom-reset-btn" title="Reset Zoom (100%)" class="h-9 sm:h-10 px-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors shrink-0">
       Reset
     </button>
+    <div class="w-px h-5 bg-slate-200 mx-1 shrink-0"></div>
+    <button id="overview-btn" title="Slide Overview Grid (G)" aria-label="Slide Overview Grid" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0"><i data-lucide="layout-grid" class="w-4 h-4"></i></button>
+    <button id="presenter-btn" title="Presenter / Fullscreen Mode (P)" aria-label="Presenter Mode" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0"><i data-lucide="presentation" class="w-4 h-4"></i></button>
+    <select id="layer-select" title="Active Annotation Layer" class="h-8 rounded-lg border border-slate-200 px-1.5 text-[11px] font-semibold bg-white text-slate-700 shrink-0">
+      <option value="student">Student Layer</option>
+      <option value="teacher">Teacher Key</option>
+    </select>
+    <button id="clear-student-btn" title="Clear Student Layer strokes" class="h-8 px-2 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 shrink-0">Clear Student</button>
+    <button id="settings-btn" title="Board settings" aria-label="Board settings" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0"><i data-lucide="settings" class="w-4 h-4"></i></button>
   </div>
+
+  <aside id="board-settings" class="hidden fixed inset-y-0 left-0 z-[70] w-72 max-w-[85vw] overflow-y-auto bg-white border-r border-slate-200 shadow-figjam-lg p-4 flex-col gap-4 text-xs text-slate-700" style="padding-top:calc(env(safe-area-inset-top, 0px) + 16px);padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 16px)">
+    <div class="flex items-center justify-between"><span class="text-sm font-bold">Settings</span><button id="close-settings-btn" aria-label="Close settings" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-lg">×</button></div>
+    <button id="theme-toggle-btn" class="h-11 rounded-xl border border-slate-200 flex items-center justify-center gap-2 font-semibold"></button>
+    <label class="flex items-center justify-between">Board background
+      <select id="board-bg" class="rounded-lg border border-slate-200 px-2 py-1 bg-white">
+        <option value="dotted">Dotted</option>
+        <option value="plain">Plain</option>
+        <option value="cartesian">Cartesian Grid + Axes</option>
+        <option value="polar">Polar Grid</option>
+      </select>
+    </label>
+    <label class="flex items-center justify-between">Show Teacher Key layer
+      <input id="toggle-teacher-layer" type="checkbox" checked class="accent-violet-600" />
+    </label>
+    <label class="flex items-center justify-between">Snap to grid &amp; 15° angles
+      <input id="toggle-snap" type="checkbox" class="accent-violet-600" />
+    </label>
+    <div class="grid grid-cols-2 gap-2">
+      <button id="add-ruler-btn" class="h-9 rounded-xl border border-slate-200 hover:bg-slate-50 font-semibold flex items-center justify-center gap-1.5"><i data-lucide="ruler" class="w-3.5 h-3.5"></i>Ruler</button>
+      <button id="add-protractor-btn" class="h-9 rounded-xl border border-slate-200 hover:bg-slate-50 font-semibold flex items-center justify-center gap-1.5"><i data-lucide="compass" class="w-3.5 h-3.5"></i>Protractor</button>
+    </div>
+    <div class="font-bold text-sm border-t border-slate-200 pt-3">Recognition models</div>
+    <div class="flex items-center justify-between gap-2"><div><div class="font-semibold">Handwriting to text</div><div id="status-text" class="text-slate-400">Not loaded</div></div><button data-model="text" class="h-9 px-3 rounded-xl bg-violet-600 text-white font-semibold shrink-0">Download</button></div>
+    <div class="flex items-center justify-between gap-2"><div><div class="font-semibold">Handwriting to LaTeX</div><div id="status-math" class="text-slate-400">Not loaded. Large download</div></div><button data-model="math" class="h-9 px-3 rounded-xl bg-violet-600 text-white font-semibold shrink-0">Download</button></div>
+  <div class="font-bold text-sm border-t border-slate-200 pt-3">Typed proofs (open source)</div>
+    <div class="flex items-center justify-between gap-2"><div><div class="font-semibold">GLM-OCR (MIT)</div><div id="status-proof" class="text-slate-400">About 650 MB. Needs WebGPU</div></div><button id="proof-download" class="h-9 px-3 rounded-xl bg-violet-600 text-white font-semibold shrink-0">Download</button></div>
+    <label class="flex items-center gap-2"><input id="use-proof" type="checkbox" /> Use it for the LaTeX tool</label>
+  </aside>
 
   <!-- Collapsible Slides Drawer (Single-Column Thumbnails on Mobile & Desktop) -->
   <div id="slides-backdrop" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none z-[55]"></div>
@@ -405,12 +563,28 @@
   <div class="bottom-dock-wrap fixed left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 max-w-[calc(100vw-20px)]">
 
     <!-- Stroke Color & Width Popover -->
-    <div id="stroke-popover" class="hidden bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-3.5 flex flex-col gap-3 w-72 max-w-[calc(100vw-24px)]">
+    <div id="stroke-popover" style="max-height:65dvh;overflow-y:auto" class="hidden bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-3.5 flex flex-col gap-3 w-72 max-w-[calc(100vw-24px)]">
       <div class="flex items-center justify-between">
         <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Stroke Color</span>
         <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
           <span>Custom</span>
           <input type="color" id="color-picker" value="#1e293b" class="w-7 h-7 rounded-md border border-slate-200 cursor-pointer p-0 bg-transparent" />
+        </label>
+      </div>
+      <div id="sv" style="position:relative;height:130px;border-radius:10px;touch-action:none;cursor:crosshair"><span id="sv-dot" style="position:absolute;width:14px;height:14px;margin:-7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 3px #000;pointer-events:none"></span></div>
+      <input id="hue" type="range" min="0" max="360" aria-label="Hue" style="-webkit-appearance:none;appearance:none;height:12px;border-radius:6px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)" />
+      <input id="hex" aria-label="Hex colour" maxlength="7" class="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700" />
+      <label class="flex items-center justify-between text-xs text-slate-600">Area eraser shape
+        <select id="erase-area-shape" class="rounded-lg border border-slate-200 px-2 py-1 bg-white text-xs"><option value="rect">Rectangle</option><option value="circle">Ellipse</option><option value="lasso">Freehand</option></select>
+      </label>
+      <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>Tool size</span><span id="size-label">3</span></div>
+      <input type="range" id="size-slider" min="1" max="48" value="3" class="w-full accent-violet-600" />
+      <div class="flex items-center justify-between gap-2 text-xs text-slate-600">
+        <label class="flex items-center gap-2">Eraser tip
+          <select id="eraser-shape" class="rounded-lg border border-slate-200 px-2 py-1 bg-white text-xs"><option value="round">Round</option><option value="square">Square</option></select>
+        </label>
+        <label class="flex items-center gap-2">Highlight opacity
+          <input id="highlight-opacity" type="range" min="10" max="80" value="38" class="w-20 accent-violet-600" />
         </label>
       </div>
       <div class="flex items-center justify-between gap-2" id="color-swatches">
@@ -421,11 +595,88 @@
         <button data-color="#d97706" class="color-swatch w-8 h-8 rounded-full bg-amber-600 transition-transform" title="Amber"></button>
         <button data-color="#e11d48" class="color-swatch w-8 h-8 rounded-full bg-rose-600 transition-transform" title="Rose"></button>
       </div>
-      <div class="flex items-center gap-3 pt-2 border-t border-slate-100">
-        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0">Width</span>
-        <input type="range" id="size-slider" min="1" max="24" value="3" class="flex-1 accent-violet-600 h-6" />
-        <span id="size-label" class="text-xs font-semibold text-slate-700 w-6 text-right tabular-nums">3</span>
+    </div>
+
+    <div id="shapes-popover" style="max-height:65dvh;overflow-y:auto" class="hidden w-80 max-w-[calc(100vw-24px)] bg-white border border-slate-200 rounded-2xl shadow-figjam-lg p-3 flex flex-col gap-2.5">
+      <div>
+        <div class="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Lines, Connectors &amp; Curves</div>
+        <div class="grid grid-cols-2 gap-1">
+          <button data-shape="line" class="shape-choice">Line</button>
+          <button data-shape="connector-straight" class="shape-choice">Connector (Arrow)</button>
+          <button data-shape="connector-elbow" class="shape-choice">Elbow Connector</button>
+          <button data-shape="quad-bezier" class="shape-choice">Quadratic Curve</button>
+          <button data-shape="cubic-bezier" class="shape-choice col-span-2">Cubic Bézier Curve</button>
+        </div>
       </div>
+
+      <div>
+        <div class="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Triangles</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-shape="tri-equilateral" class="shape-choice">Equilateral</button>
+          <button data-shape="tri-isosceles" class="shape-choice">Isosceles</button>
+          <button data-shape="tri-right" class="shape-choice">Right</button>
+          <button data-shape="tri-scalene" class="shape-choice">Scalene</button>
+          <button data-shape="tri-obtuse" class="shape-choice">Obtuse</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Quadrilaterals (4-gons)</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-shape="quad-square" class="shape-choice">Square</button>
+          <button data-shape="rect" class="shape-choice">Rectangle</button>
+          <button data-shape="diamond" class="shape-choice">Rhombus</button>
+          <button data-shape="parallelogram" class="shape-choice">Parallelogram</button>
+          <button data-shape="trapezoid" class="shape-choice">Trapezoid</button>
+          <button data-shape="quad-right-trapezoid" class="shape-choice">Right Trap.</button>
+          <button data-shape="quad-kite" class="shape-choice">Kite</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Custom n-gon</div>
+        <div class="flex items-center gap-2 px-1">
+          <label for="ngon-sides" class="text-xs text-slate-600 shrink-0">Sides:</label>
+          <input id="ngon-sides" type="number" min="3" max="64" value="5" class="w-16 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700" />
+          <button id="use-ngon-btn" data-shape="ngon" class="shape-choice flex-1 font-semibold">Draw n-gon</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Star &amp; Ellipse</div>
+        <div class="grid grid-cols-3 gap-1 mb-1.5">
+          <button data-shape="circle" class="shape-choice">Ellipse</button>
+          <button data-shape="perfect-circle" class="shape-choice">Circle</button>
+          <button data-shape="star" class="shape-choice">Star</button>
+          <button data-shape="arrow" class="shape-choice">Arrow</button>
+        </div>
+        <div class="flex items-center gap-2 px-1 text-[11px] text-slate-600">
+          <label class="flex items-center gap-1">Pts <input id="star-points" type="number" min="3" max="24" value="5" class="w-12 rounded-md border border-slate-200 px-1.5 py-0.5 text-xs" /></label>
+          <label class="flex items-center gap-1 flex-1">Inner <input id="star-inner" type="range" min="15" max="85" value="42" class="w-full accent-violet-600" /></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsed Ink (Pen + Highlighter) Popover -->
+    <div id="ink-popover" class="hidden w-56 bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-2 flex-col gap-1">
+      <div class="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Ink Tools</div>
+      <button data-tool="pen" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">
+        <i data-lucide="pen-tool" class="w-4 h-4"></i><span>Freehand Pen</span>
+      </button>
+      <button data-tool="highlight" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">
+        <i data-lucide="highlighter" class="w-4 h-4"></i><span>Highlighter</span>
+      </button>
+    </div>
+
+    <!-- Collapsed Eraser (Eraser + Area Erase) Popover -->
+    <div id="eraser-popover" class="hidden w-60 bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-2 flex-col gap-1">
+      <div class="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Eraser Tools</div>
+      <button data-tool="eraser" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">
+        <i data-lucide="eraser" class="w-4 h-4"></i><span>Stroke Eraser</span>
+      </button>
+      <button data-tool="erase-area" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">
+        <i data-lucide="square-dashed" class="w-4 h-4"></i><span>Area Eraser</span>
+      </button>
     </div>
 
     <!-- 3D Solids Picker Popover -->
@@ -434,6 +685,10 @@
       <div class="grid grid-cols-2 gap-1" id="solids-grid">
         <button data-solid="cube" data-label="Cube" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cube</button>
         <button data-solid="cuboid" data-label="Cuboid" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cuboid</button>
+        <button data-solid="tetrahedron" data-label="Tetrahedron" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Tetrahedron</button>
+        <button data-solid="octahedron" data-label="Octahedron" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Octahedron</button>
+        <button data-solid="icosahedron" data-label="Icosahedron" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Icosahedron</button>
+        <button data-solid="pentagonal-prism" data-label="Pentagonal Prism" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Pentagonal Prism</button>
         <button data-solid="pyramid" data-label="Square Pyramid" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Square Pyramid</button>
         <button data-solid="prism" data-label="Triangular Prism" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Triangular Prism</button>
         <button data-solid="cylinder" data-label="Cylinder" class="text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors">Cylinder</button>
@@ -450,25 +705,22 @@
       <button data-tool="select" title="Select & Move Widgets" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
         <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
       </button>
+      <button data-tool="text" title="Select PDF text" aria-label="Select PDF text" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0">
+        <i data-lucide="text-cursor" class="w-4 h-4"></i>
+      </button>
       <button data-tool="pan" title="Pan Board (or 2-finger drag)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
         <i data-lucide="hand" class="w-4 h-4"></i>
       </button>
 
       <div class="w-px h-6 bg-slate-200 mx-0.5 shrink-0"></div>
 
-      <button data-tool="pen" title="Freehand Pen" class="tool-btn active w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+      <button id="ink-btn" title="Pen &amp; Highlighter" class="tool-btn active w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
         <i data-lucide="pen-tool" class="w-4 h-4"></i>
       </button>
-      <button data-tool="line" title="Line" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
-        <i data-lucide="minus" class="w-4 h-4"></i>
-      </button>
-      <button data-tool="rect" title="Rectangle" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
-        <i data-lucide="square" class="w-4 h-4"></i>
-      </button>
-      <button data-tool="circle" title="Circle" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
-        <i data-lucide="circle" class="w-4 h-4"></i>
-      </button>
-      <button data-tool="eraser" title="Eraser" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
+      <div class="relative shrink-0">
+        <button id="shapes-btn" title="Shapes, lines, connectors &amp; curves" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100"><i data-lucide="shapes" class="w-4 h-4"></i></button>
+      </div>
+      <button id="eraser-group-btn" title="Eraser &amp; Area Eraser" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 shrink-0 transition-all">
         <i data-lucide="eraser" class="w-4 h-4"></i>
       </button>
 
@@ -495,6 +747,15 @@
       </button>
       <button id="solids-btn" title="Insert 3D Solid" class="w-10 h-10 rounded-xl flex items-center justify-center text-blue-600 hover:bg-blue-50 shrink-0 transition-colors">
         <i data-lucide="box" class="w-4 h-4"></i>
+      </button>
+      <button id="add-timer-btn" title="Add Timer / Stopwatch" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 hover:bg-emerald-50 shrink-0 transition-colors">
+        <i data-lucide="timer" class="w-4 h-4"></i>
+      </button>
+      <button id="add-mcq-btn" title="Add Quick Poll / MCQ Card" class="w-10 h-10 rounded-xl flex items-center justify-center text-indigo-600 hover:bg-indigo-50 shrink-0 transition-colors">
+        <i data-lucide="list-checks" class="w-4 h-4"></i>
+      </button>
+      <button id="add-reveal-btn" title="Add Reveal Answer Card" class="w-10 h-10 rounded-xl flex items-center justify-center text-fuchsia-600 hover:bg-fuchsia-50 shrink-0 transition-colors">
+        <i data-lucide="eye" class="w-4 h-4"></i>
       </button>
     </nav>
   </div>
@@ -550,11 +811,13 @@
   <!-- Hidden file inputs -->
   <input type="file" id="asset-input" class="hidden" accept="image/*,video/*,.pdf,.md,.txt,.csv" />
   <input type="file" id="pdf-input" class="hidden" accept="application/pdf,.pdf" />
+  <input type="file" id="zip-input" class="hidden" accept=".zip,application/zip" />
 
   <!-- Toast Notification -->
   <div id="toast"></div>
 
-  <script>
+  <div id="text-bar"><button id="highlight-text" type="button">Highlight</button><button id="copy-page-text" type="button">Copy</button></div>
+<script>
 (() => {
   const $ = id => document.getElementById(id);
   const refreshIcons = () => { if (window.lucide) lucide.createIcons(); };
@@ -593,6 +856,17 @@
     tool: 'pen',
     color: '#1e293b',
     size: 3,
+    eraserShape: 'round',
+    highlightOpacity: 0.38,
+    ngonSides: 5,
+    starPoints: 5,
+    starInner: 0.42,
+    boardBg: 'dotted',
+    activeLayer: 'student',
+    showTeacherLayer: true,
+    snapEnabled: false,
+    selectedShapeId: null,
+    shapeDrag: null,
     slides: [],
     activeSlideId: null,
     camera: { x: 0, y: 0, zoom: 1 },
@@ -619,8 +893,39 @@
     s.redoStack = state.redoStack;
   }
 
+  function renderSlideBackground(slide) {
+    const old = domLayer.querySelector('.slide-bg-image');
+    if (old) old.remove();
+    domLayer.querySelector('.pdf-text-layer')?.remove();
+    if (slide && slide.bgImage && slide.bgImage.blob) {
+      const img = document.createElement('img');
+      img.className = 'slide-bg-image';
+      img.src = URL.createObjectURL(slide.bgImage.blob);
+      img.style.left = (slide.bgImage.x ?? 0) + 'px';
+      img.style.top = (slide.bgImage.y ?? 0) + 'px';
+      img.style.width = (slide.bgImage.w ?? 800) + 'px';
+      img.style.height = (slide.bgImage.h ?? 600) + 'px';
+      domLayer.prepend(img);
+      if (slide.bgImage.text?.length) {
+        const b = slide.bgImage, layer = document.createElement('div'), m = document.createElement('canvas').getContext('2d');
+        layer.className = 'pdf-text-layer';
+        Object.assign(layer.style, { left: img.style.left, top: img.style.top, width: img.style.width, height: img.style.height });
+        b.text.forEach(l => {
+          const el = document.createElement('span'), size = l.h * b.h;
+          el.textContent = l.t + '\n';
+          m.font = size + 'px sans-serif';
+          const natural = m.measureText(l.t).width;
+          Object.assign(el.style, { left: l.x * b.w + 'px', top: l.y * b.h + 'px', fontSize: size + 'px' });
+          if (natural) el.style.transform = `scaleX(${l.w * b.w / natural})`;
+          layer.appendChild(el);
+        });
+        img.after(layer);
+      }
+    }
+  }
   function loadSlideIntoView(slide) {
     domLayer.replaceChildren();
+    renderSlideBackground(slide);
     state.activeSlideId = slide.id;
     state.camera = slide.camera ? { ...slide.camera } : { x: 0, y: 0, zoom: 1 };
     state.shapes = slide.shapes || [];
@@ -664,6 +969,7 @@
       id: uid(),
       name: `${src.name} (Copy)`,
       camera: { ...src.camera },
+      bgImage: src.bgImage,
       shapes: JSON.parse(JSON.stringify(src.shapes)),
       widgets: (src.widgets || []).map(w => ({ ...w, id: uid(), data: { ...w.data } })),
       undoStack: [],
@@ -790,48 +1096,171 @@
   }
 
   /* -------------------- Drawing Primitives & 3D Meshes -------------------- */
+  function areaPath(s) {
+    const path = new Path2D();
+    if (s.area === 'lasso') { s.points.forEach((q, i) => i ? path.lineTo(q.x, q.y) : path.moveTo(q.x, q.y)); path.closePath(); }
+    else if (s.area === 'circle') path.ellipse((s.x1+s.x2)/2, (s.y1+s.y2)/2, Math.abs(s.x2-s.x1)/2, Math.abs(s.y2-s.y1)/2, 0, 0, Math.PI*2);
+    else path.rect(Math.min(s.x1,s.x2), Math.min(s.y1,s.y2), Math.abs(s.x2-s.x1), Math.abs(s.y2-s.y1));
+    return path;
+  }
+  function eraseArea(s) {
+    if (s.area === 'lasso' ? s.points.length < 3 : s.x1 === s.x2 || s.y1 === s.y2) return;
+    const path = areaPath(s);
+    aCtx.save(); aCtx.setTransform(1, 0, 0, 1, 0, 0);
+    const gone = state.widgets.map(measure).filter(w => [[w.x,w.y],[w.x+w.w,w.y],[w.x,w.y+w.h],[w.x+w.w,w.y+w.h]].every(([x,y]) => aCtx.isPointInPath(path, x, y)));
+    aCtx.restore();
+    const redo = () => { state.shapes.push(s); gone.forEach(w => unmount(w)); };
+    record(() => { state.shapes.pop(); gone.forEach(w => mount(w)); }, redo);
+    redo();
+  }
   function drawShape(ctx, s) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = s.size;
-    if (s.type === 'eraser') {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.strokeStyle = 'rgba(0,0,0,1)';
-    } else {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = s.color;
-    }
-    if (s.type === 'pen' || s.type === 'eraser') {
-      if (!s.points || s.points.length === 0) { ctx.restore(); return; }
-      ctx.beginPath();
-      ctx.moveTo(s.points[0].x, s.points[0].y);
-      if (s.points.length === 1) ctx.lineTo(s.points[0].x + 0.01, s.points[0].y);
-      for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
-      ctx.stroke();
+    if (s.type === 'erase-area') { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.fill(areaPath(s)); ctx.restore(); return; }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = s.size || 3;
+    const erasing = s.type === 'eraser';
+    ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = erasing ? 'rgba(0,0,0,1)' : (s.type === 'highlight' ? s.color : s.color);
+    ctx.fillStyle = erasing ? 'rgba(0,0,0,1)' : s.color;
+    if (s.type === 'highlight') { ctx.globalAlpha = s.opacity ?? 0.38; ctx.lineWidth = (s.size || 3) * 4.5; }
+    if (s.type === 'pen' || s.type === 'eraser' || s.type === 'highlight') {
+      const pts = s.points || []; if (!pts.length) { ctx.restore(); return; }
+      if (erasing && s.eraserShape === 'square') {
+        for (const p of pts) ctx.fillRect(p.x - s.size/2, p.y - s.size/2, s.size, s.size);
+      } else {
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+        if (pts.length === 1) ctx.lineTo(pts[0].x + .01, pts[0].y);
+        for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y); ctx.stroke();
+      }
     } else if (s.type === 'line') {
+      ctx.beginPath(); ctx.moveTo(s.x1,s.y1); ctx.lineTo(s.x2,s.y2); ctx.stroke();
+    } else if (s.type === 'connector-straight') {
+      ctx.beginPath(); ctx.moveTo(s.x1,s.y1); ctx.lineTo(s.x2,s.y2); ctx.stroke();
+      const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1), hl = Math.max(10, (s.size || 3) * 3.8);
       ctx.beginPath();
-      ctx.moveTo(s.x1, s.y1);
-      ctx.lineTo(s.x2, s.y2);
+      ctx.moveTo(s.x2, s.y2);
+      ctx.lineTo(s.x2 - hl * Math.cos(ang - Math.PI / 6), s.y2 - hl * Math.sin(ang - Math.PI / 6));
+      ctx.moveTo(s.x2, s.y2);
+      ctx.lineTo(s.x2 - hl * Math.cos(ang + Math.PI / 6), s.y2 - hl * Math.sin(ang + Math.PI / 6));
       ctx.stroke();
-    } else if (s.type === 'rect') {
-      ctx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
-    } else if (s.type === 'circle') {
-      const rx = (s.x2 - s.x1) / 2;
-      const ry = (s.y2 - s.y1) / 2;
+      ctx.beginPath(); ctx.arc(s.x1, s.y1, Math.max(3, (s.size || 3) * 1.1), 0, Math.PI * 2); ctx.fill();
+    } else if (s.type === 'connector-elbow') {
+      const mx = (s.x1 + s.x2) / 2;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(mx, s.y1); ctx.lineTo(mx, s.y2); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      const dir = s.x2 >= mx ? 1 : -1, hl = Math.max(9, (s.size || 3) * 3.4);
       ctx.beginPath();
-      ctx.ellipse(s.x1 + rx, s.y1 + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+      ctx.moveTo(s.x2, s.y2); ctx.lineTo(s.x2 - dir * hl, s.y2 - hl * 0.55);
+      ctx.moveTo(s.x2, s.y2); ctx.lineTo(s.x2 - dir * hl, s.y2 + hl * 0.55);
       ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x1, s.y1, Math.max(3, (s.size || 3) * 1.1), 0, Math.PI * 2); ctx.fill();
+    } else if (s.type === 'quad-bezier') {
+      const cx = (s.x1 + s.x2) / 2, cy = Math.min(s.y1, s.y2) - Math.max(40, Math.abs(s.x2 - s.x1) * 0.35);
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.quadraticCurveTo(cx, cy, s.x2, s.y2); ctx.stroke();
+    } else if (s.type === 'cubic-bezier') {
+      const dx = (s.x2 - s.x1) * 0.5;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.bezierCurveTo(s.x1 + dx, s.y1, s.x2 - dx, s.y2, s.x2, s.y2); ctx.stroke();
+    }
+    else {
+      const x = s.x1, y = s.y1, w = s.x2 - s.x1, h = s.y2 - s.y1;
+      const cx = x + w / 2, cy = y + h / 2;
+      const aw = Math.abs(w), ah = Math.abs(h);
+      const sx = w >= 0 ? 1 : -1, sy = h >= 0 ? 1 : -1;
+      const left = Math.min(s.x1, s.x2), top = Math.min(s.y1, s.y2);
+
+      if (s.type === 'rect') {
+        ctx.strokeRect(x, y, w, h);
+      } else if (s.type === 'quad-square') {
+        const side = Math.min(aw, ah);
+        ctx.strokeRect(x, y, side * sx, side * sy);
+      } else if (s.type === 'circle') {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, aw / 2, ah / 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (s.type === 'perfect-circle') {
+        const r = Math.min(aw, ah) / 2;
+        ctx.beginPath();
+        ctx.arc(x + r * sx, y + r * sy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        let pts = [];
+        switch (s.type) {
+          case 'tri-equilateral': {
+            const side = Math.min(aw, ah / (Math.sqrt(3) / 2));
+            const th = side * (Math.sqrt(3) / 2);
+            const mx = x + (w / 2);
+            pts = [[mx, y], [mx - side / 2, y + th * sy], [mx + side / 2, y + th * sy]];
+            break;
+          }
+          case 'triangle':
+          case 'tri-isosceles':
+            pts = [[x + w / 2, y], [x + w, y + h], [x, y + h]];
+            break;
+          case 'tri-right':
+            pts = [[x, y], [x + w, y + h], [x, y + h]];
+            break;
+          case 'tri-scalene':
+            pts = [[x + w * 0.3, y], [x + w, y + h], [x, y + h]];
+            break;
+          case 'tri-obtuse':
+            pts = [[x, y], [x + w, y + h], [x + w * 0.38, y + h]];
+            break;
+          case 'diamond':
+            pts = [[cx, top], [left + aw, cy], [cx, top + ah], [left, cy]];
+            break;
+          case 'parallelogram':
+            pts = [[x + w * 0.22, y], [x + w, y], [x + w * 0.78, y + h], [x, y + h]];
+            break;
+          case 'trapezoid':
+            pts = [[x + w * 0.22, y], [x + w * 0.78, y], [x + w, y + h], [x, y + h]];
+            break;
+          case 'quad-right-trapezoid':
+            pts = [[x, y], [x + w * 0.65, y], [x + w, y + h], [x, y + h]];
+            break;
+          case 'quad-kite':
+            pts = [[cx, top], [left + aw, top + ah * 0.38], [cx, top + ah], [left, top + ah * 0.38]];
+            break;
+          case 'arrow':
+            pts = [[x, y + h * 0.32], [x + w * 0.62, y + h * 0.32], [x + w * 0.62, y], [x + w, y + h * 0.5], [x + w * 0.62, y + h], [x + w * 0.62, y + h * 0.68], [x, y + h * 0.68]];
+            break;
+          case 'star': {
+            const sp = Math.max(3, Math.min(24, s.starPoints || state.starPoints || 5));
+            const inner = s.starInner || state.starInner || 0.42;
+            const total = sp * 2;
+            const r = Math.min(aw, ah) / 2;
+            for (let i = 0; i < total; i++) {
+              const rr = i % 2 ? r * inner : r;
+              const ang = -Math.PI / 2 + (i * Math.PI * 2) / total;
+              pts.push([cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr]);
+            }
+            break;
+          }
+          default: {
+            const legacy = { pentagon: 5, hexagon: 6, heptagon: 7, octagon: 8 };
+            const n = Math.max(3, Math.min(64, s.sides || legacy[s.type] || state.ngonSides || 5));
+            const r = Math.min(aw, ah) / 2;
+            for (let i = 0; i < n; i++) {
+              const ang = -Math.PI / 2 + (i * Math.PI * 2) / n;
+              pts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]);
+            }
+          }
+        }
+        if (pts.length) {
+          ctx.beginPath();
+          ctx.moveTo(...pts[0]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
     }
     ctx.restore();
   }
 
   function buildSolidMesh(kind) {
-    const v = [], e = [];
+    const v = [], e = [], f = [];
     const addBox = (sx, sy, sz) => {
       const hx = sx / 2, hy = sy / 2, hz = sz / 2;
       v.push([-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]);
       e.push([0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]);
+      f.push([0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]);
     };
     const addRing = (r, y, seg) => {
       const start = v.length;
@@ -842,31 +1271,39 @@
       }
       return start;
     };
+    const addPoly = (verts, faces) => {
+      const offset=v.length; verts.forEach(p=>v.push(p));
+      faces.forEach(face=>{ const fce=face.map(i=>i+offset); f.push(fce); for(let i=0;i<fce.length;i++){const a=fce[i],b=fce[(i+1)%fce.length]; if(!e.some(q=>(q[0]===a&&q[1]===b)||(q[0]===b&&q[1]===a)))e.push([a,b]);} });
+    };
     if (kind === 'cube') addBox(1.4, 1.4, 1.4);
+    else if (kind === 'tetrahedron') addPoly([[0,1,0],[-.9,-.6,.8],[.9,-.6,.8],[0,-.6,-1]],[[0,1,2],[0,2,3],[0,3,1],[1,3,2]]);
+    else if (kind === 'octahedron') addPoly([[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]],[[0,2,4],[0,4,3],[0,3,5],[0,5,2],[1,4,2],[1,3,4],[1,5,3],[1,2,5]]);
+    else if (kind === 'icosahedron') { const q=(1+Math.sqrt(5))/2; addPoly([[-1,q,0],[1,q,0],[-1,-q,0],[1,-q,0],[0,-1,q],[0,1,q],[0,-1,-q],[0,1,-q],[q,0,-1],[q,0,1],[-q,0,-1],[-q,0,1]],[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]]); }
+    else if (kind === 'pentagonal-prism') { const b=addRing(.9,-.7,5),t=addRing(.9,.7,5); for(let i=0;i<5;i++)f.push([b+i,b+(i+1)%5,t+(i+1)%5,t+i]); f.push([b,b+4,b+3,b+2,b+1],[t,t+1,t+2,t+3,t+4]); }
     else if (kind === 'cuboid') addBox(1.8, 1.0, 1.2);
     else if (kind === 'pyramid') {
       const b = addRing(1.0, -0.7, 4);
       const apex = v.length; v.push([0, 0.9, 0]);
-      for (let i = 0; i < 4; i++) e.push([b + i, apex]);
+      for (let i = 0; i < 4; i++) { e.push([b + i, apex]); f.push([b+i,b+(i+1)%4,apex]); } f.push([b,b+3,b+2,b+1]);
     } else if (kind === 'prism') {
       const b = addRing(0.9, -0.7, 3);
       const t = addRing(0.9, 0.7, 3);
-      for (let i = 0; i < 3; i++) e.push([b + i, t + i]);
+      for (let i = 0; i < 3; i++) { e.push([b + i, t + i]); f.push([b+i,b+(i+1)%3,t+(i+1)%3,t+i]); } f.push([b,b+2,b+1],[t,t+1,t+2]);
     } else if (kind === 'cylinder') {
       const seg = 16;
       const b = addRing(0.75, -0.8, seg);
       const t = addRing(0.75, 0.8, seg);
-      for (let i = 0; i < seg; i += 2) e.push([b + i, t + i]);
+      for (let i = 0; i < seg; i++) { f.push([b+i,b+(i+1)%seg,t+(i+1)%seg,t+i]); if(i%2===0)e.push([b+i,t+i]); } f.push(Array.from({length:seg},(_,i)=>b+i),Array.from({length:seg},(_,i)=>t+seg-1-i));
     } else if (kind === 'cone') {
       const seg = 16;
       const b = addRing(0.85, -0.8, seg);
       const apex = v.length; v.push([0, 0.9, 0]);
-      for (let i = 0; i < seg; i += 2) e.push([b + i, apex]);
+      for (let i = 0; i < seg; i++) { f.push([b+i,b+(i+1)%seg,apex]); if(i%2===0)e.push([b+i,apex]); } f.push(Array.from({length:seg},(_,i)=>b+i));
     } else if (kind === 'frustum') {
       const seg = 16;
       const b = addRing(0.95, -0.75, seg);
       const t = addRing(0.45, 0.75, seg);
-      for (let i = 0; i < seg; i += 2) e.push([b + i, t + i]);
+      for (let i = 0; i < seg; i++) { f.push([b+i,b+(i+1)%seg,t+(i+1)%seg,t+i]); if(i%2===0)e.push([b+i,t+i]); } f.push(Array.from({length:seg},(_,i)=>b+i),Array.from({length:seg},(_,i)=>t+seg-1-i));
     } else if (kind === 'sphere' || kind === 'ellipsoid') {
       const sy = kind === 'ellipsoid' ? 0.65 : 1.0;
       const sx = kind === 'ellipsoid' ? 1.25 : 1.0;
@@ -882,7 +1319,9 @@
           e.push([start + j, start + (j + 1) % lon]);
           if (i > 1) e.push([start + j, start - lon + j]);
         }
+        if (i > 1) { const prev=start-lon; for(let j=0;j<lon;j++) f.push([prev+j,prev+(j+1)%lon,start+(j+1)%lon,start+j]); }
       }
+      if (v.length >= lon*2) { f.push(Array.from({length:lon},(_,j)=>j)); const last=v.length-lon; f.push(Array.from({length:lon},(_,j)=>last+lon-1-j)); }
     } else if (kind === 'torus') {
       const R = 0.75, r = 0.3, uSeg = 18, vSeg = 10;
       for (let i = 0; i < uSeg; i++) {
@@ -894,10 +1333,12 @@
           e.push([start + j, start + (j + 1) % vSeg]);
           const nextU = ((i + 1) % uSeg) * vSeg + j;
           e.push([start + j, nextU]);
+          const nextV=start+(j+1)%vSeg, nextRow=nextU, nextRowV=((i+1)%uSeg)*vSeg+(j+1)%vSeg;
+          f.push([start+j,nextV,nextRowV,nextRow]);
         }
       }
     }
-    return { v, e };
+    return { v, e, f };
   }
 
   /* -------------------- IndexedDB Autosave -------------------- */
@@ -927,6 +1368,7 @@
           id: s.id,
           name: s.name,
           camera: s.camera,
+          bgImage: s.bgImage,
           shapes: s.shapes,
           widgets: (s.widgets || []).map(w => { const { el, ...rest } = w; return rest; })
         }))
@@ -948,7 +1390,77 @@
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(c.zoom * d, 0, 0, c.zoom * d, c.x * d, c.y * d);
   }
-  function renderBoard() { setView(bCtx); state.shapes.forEach(s => drawShape(bCtx, s)); save(); }
+  function drawCoordinateGrid(ctx) {
+    if (state.boardBg !== 'cartesian' && state.boardBg !== 'polar') return;
+    const d = window.devicePixelRatio || 1;
+    const w = ctx.canvas.width / d, h = ctx.canvas.height / d;
+    const c = state.camera;
+    const x0 = -c.x / c.zoom, y0 = -c.y / c.zoom;
+    const x1 = (w - c.x) / c.zoom, y1 = (h - c.y) / c.zoom;
+    ctx.save();
+    const isNight = document.body.classList.contains('night');
+    const minor = isNight ? 'rgba(148,163,184,0.16)' : 'rgba(100,116,139,0.20)';
+    const axis = isNight ? 'rgba(226,232,240,0.65)' : 'rgba(15,23,42,0.55)';
+    if (state.boardBg === 'cartesian') {
+      const step = 40;
+      ctx.strokeStyle = minor; ctx.lineWidth = 1 / c.zoom;
+      ctx.beginPath();
+      for (let gx = Math.floor(x0 / step) * step; gx <= x1; gx += step) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
+      for (let gy = Math.floor(y0 / step) * step; gy <= y1; gy += step) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+      ctx.stroke();
+      ctx.strokeStyle = axis; ctx.lineWidth = 2 / c.zoom;
+      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x1, 0); ctx.moveTo(0, y0); ctx.lineTo(0, y1); ctx.stroke();
+    } else if (state.boardBg === 'polar') {
+      const maxR = Math.max(Math.hypot(x0, y0), Math.hypot(x1, y0), Math.hypot(x0, y1), Math.hypot(x1, y1));
+      const rStep = 60;
+      ctx.strokeStyle = minor; ctx.lineWidth = 1 / c.zoom;
+      for (let r = rStep; r <= Math.min(maxR, 2400); r += rStep) {
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (let a = 0; a < 360; a += 30) {
+        const rad = a * Math.PI / 180;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(rad) * Math.min(maxR, 2400), Math.sin(rad) * Math.min(maxR, 2400)); ctx.stroke();
+      }
+      ctx.strokeStyle = axis; ctx.lineWidth = 2 / c.zoom;
+      ctx.beginPath(); ctx.moveTo(-2400, 0); ctx.lineTo(2400, 0); ctx.moveTo(0, -2400); ctx.lineTo(0, 2400); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function getShapeBounds(s) {
+    if (s.points && s.points.length) {
+      const xs = s.points.map(p => p.x), ys = s.points.map(p => p.y);
+      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(8, Math.max(...xs) - Math.min(...xs)), h: Math.max(8, Math.max(...ys) - Math.min(...ys)) };
+    }
+    const x = Math.min(s.x1, s.x2), y = Math.min(s.y1, s.y2);
+    return { x, y, w: Math.max(8, Math.abs(s.x2 - s.x1)), h: Math.max(8, Math.abs(s.y2 - s.y1)) };
+  }
+  function renderBoard() {
+    setView(bCtx);
+    drawCoordinateGrid(bCtx);
+    state.shapes.forEach(s => {
+      if ((s.layer || 'student') === 'teacher' && !state.showTeacherLayer) return;
+      drawShape(bCtx, s);
+    });
+    if (state.selectedShapeId) {
+      const sel = state.shapes.find(x => x.id === state.selectedShapeId);
+      if (sel) {
+        const b = getShapeBounds(sel);
+        bCtx.save();
+        bCtx.strokeStyle = '#7c3aed';
+        bCtx.lineWidth = 1.8 / state.camera.zoom;
+        bCtx.setLineDash([5 / state.camera.zoom, 4 / state.camera.zoom]);
+        bCtx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12);
+        bCtx.setLineDash([]);
+        bCtx.fillStyle = '#7c3aed';
+        const hs = 8 / state.camera.zoom;
+        [[b.x-6, b.y-6],[b.x+b.w+6, b.y-6],[b.x-6, b.y+b.h+6],[b.x+b.w+6, b.y+b.h+6]].forEach(([hx, hy]) => {
+          bCtx.fillRect(hx - hs/2, hy - hs/2, hs, hs);
+        });
+        bCtx.restore();
+      }
+    }
+    save();
+  }
   function renderActive() {
     setView(aCtx);
     const s = state.currentShape;
@@ -958,8 +1470,12 @@
       aCtx.lineWidth = 2 / state.camera.zoom;
       aCtx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
       aCtx.setLineDash([]);
+    } else if (s?.type === 'erase-area') {
+      const path = areaPath(s);
+      aCtx.fillStyle = 'rgba(225,29,72,.12)'; aCtx.fill(path);
+      aCtx.setLineDash([6, 4]); aCtx.strokeStyle = '#e11d48'; aCtx.lineWidth = 2 / state.camera.zoom; aCtx.stroke(path); aCtx.setLineDash([]);
     } else if (s && s.type !== 'eraser') {
-      drawShape(aCtx, s);
+      if (s.type === 'htr' || s.type === 'tex') { aCtx.save(); aCtx.setLineDash([8,5]); aCtx.strokeStyle='#7c3aed'; aCtx.lineWidth=2; aCtx.strokeRect(s.x1,s.y1,s.x2-s.x1,s.y2-s.y1); aCtx.restore(); } else drawShape(aCtx, s);
     }
   }
   function applyCamera() {
@@ -1018,7 +1534,11 @@
   /* -------------------- Popovers -------------------- */
   const closePopovers = () => {
     $('stroke-popover').classList.add('hidden');
+    $('board-settings').classList.add('hidden');
     $('solids-popover').classList.add('hidden');
+    $('shapes-popover').classList.add('hidden');
+    $('ink-popover').classList.add('hidden');
+    $('eraser-popover').classList.add('hidden');
     $('export-menu').classList.add('hidden');
   };
   $('stroke-btn').onclick = e => {
@@ -1027,6 +1547,13 @@
     closePopovers();
     if (wasHidden) $('stroke-popover').classList.remove('hidden');
   };
+  $('shapes-btn').onclick = e => { e.stopPropagation(); const el=$('shapes-popover'); const hidden=el.classList.contains('hidden'); closePopovers(); if(hidden) el.classList.remove('hidden'); };
+  $('ink-btn').onclick = e => { e.stopPropagation(); const el=$('ink-popover'); const hidden=el.classList.contains('hidden'); closePopovers(); if(hidden) el.classList.remove('hidden'); };
+  $('eraser-group-btn').onclick = e => { e.stopPropagation(); const el=$('eraser-popover'); const hidden=el.classList.contains('hidden'); closePopovers(); if(hidden) el.classList.remove('hidden'); };
+  document.querySelectorAll('[data-shape]').forEach(btn => btn.onclick = () => { setTool(btn.dataset.shape); $('shapes-popover').classList.add('hidden'); toast(btn.textContent+' tool selected'); });
+  $('ngon-sides').oninput = e => state.ngonSides = Math.max(3, Math.min(64, +e.target.value || 5));
+  $('star-points').oninput = e => state.starPoints = Math.max(3, Math.min(24, +e.target.value || 5));
+  $('star-inner').oninput = e => state.starInner = Math.max(0.15, Math.min(0.85, (+e.target.value || 42) / 100));
   $('solids-btn').onclick = e => {
     e.stopPropagation();
     const wasHidden = $('solids-popover').classList.contains('hidden');
@@ -1040,14 +1567,36 @@
     if (wasHidden) $('export-menu').classList.remove('hidden');
   };
   document.addEventListener('click', e => {
-    if (!e.target.closest('#stroke-popover, #solids-popover, #export-menu, #stroke-btn, #solids-btn, #export-menu-btn')) {
+    if (!e.target.closest('#board-settings, #settings-btn, #stroke-popover, #solids-popover, #shapes-popover, #shapes-btn, #ink-popover, #ink-btn, #eraser-popover, #eraser-group-btn, #stroke-btn, #solids-btn, #export-menu, #export-menu-btn')) {
       closePopovers();
     }
   });
 
+  /* -------------------- Day / Night Theme -------------------- */
+  function applyTheme(night) { document.body.classList.toggle('night', night); const b=$('theme-toggle-btn'); b.innerHTML = `<i data-lucide="${night?'sun':'moon'}" class="w-4 h-4"></i><span>${night?'Day mode':'Night mode'}</span>`; b.title=night?'Switch to day mode':'Switch to night mode'; try { localStorage.setItem('scienceboard-theme',night?'night':'day'); } catch {} refreshIcons(); }
+  let savedTheme='day'; try { savedTheme=localStorage.getItem('scienceboard-theme') || 'day'; } catch {}
+  applyTheme(savedTheme==='night');
+  $('theme-toggle-btn').onclick=e=>(e.stopPropagation(), applyTheme(!document.body.classList.contains('night')));
+
+  function applyBackground(v) { viewport.classList.toggle('plain', v === 'plain'); $('board-bg').value = v; try { localStorage.setItem('scienceboard-bg', v); } catch {} }
+  let savedBg = 'dotted'; try { savedBg = localStorage.getItem('scienceboard-bg') || 'dotted'; } catch {}
+  applyBackground(savedBg);
+  $('board-bg').onchange = e => applyBackground(e.target.value);
+  const proofBox = $('use-proof'), saveProof = () => { try { localStorage.setItem('scienceboard-proof', proofBox.checked ? '1' : ''); } catch {} };
+  try { proofBox.checked = !!localStorage.getItem('scienceboard-proof'); sessionStorage.removeItem('scienceboard-key'); } catch {}
+  proofBox.onchange = saveProof;
+  $('proof-download').onclick = async e => {
+    const button = e.currentTarget; button.disabled = true;
+    try { setModelStatus('proof', 'Starting…'); await loadProof(); proofBox.checked = true; saveProof(); button.textContent = 'Downloaded'; }
+    catch (err) { console.error(err); button.disabled = false; }
+  };
+  $('close-settings-btn').onclick = () => $('board-settings').classList.add('hidden');
+  $('settings-btn').onclick = e => { e.stopPropagation(); const hidden = $('board-settings').classList.contains('hidden'); closePopovers(); if (hidden) $('board-settings').classList.remove('hidden'); };
+
   /* -------------------- Tools & Colors -------------------- */
   function syncMode() {
-    const select = state.tool === 'select' && !state.spaceHeld;
+    const select = (state.tool === 'select' || state.tool === 'text') && !state.spaceHeld;
+    document.body.classList.toggle('textmode', state.tool === 'text' && !state.spaceHeld);
     activeCanvas.style.pointerEvents = select ? 'none' : 'auto';
     activeCanvas.style.cursor = state.spaceHeld || state.tool === 'pan' ? 'grab' : 'crosshair';
   }
@@ -1057,6 +1606,9 @@
       b.classList.toggle('active', b.dataset.tool === tool);
       b.setAttribute('aria-pressed', b.dataset.tool === tool);
     });
+    $('ink-btn')?.classList.toggle('active', tool === 'pen' || tool === 'highlight');
+    $('eraser-group-btn')?.classList.toggle('active', tool === 'eraser' || tool === 'erase-area');
+    $('shapes-btn')?.classList.toggle('active', ['line','connector-straight','connector-elbow','quad-bezier','cubic-bezier','rect','quad-square','circle','perfect-circle','star','arrow','ngon','tri-equilateral','tri-isosceles','tri-right','tri-scalene','tri-obtuse','diamond','parallelogram','trapezoid','quad-right-trapezoid','quad-kite'].includes(tool));
     syncMode();
   }
   document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
@@ -1064,20 +1616,46 @@
     setTool(b.dataset.tool);
   });
 
-  function setColor(hex) {
+  function setColor(hex, fromPicker) {
     state.color = hex;
+    if (!fromPicker) readHex(hex);
+    paintPicker(); $('hex').value = hex;
     $('color-picker').value = hex;
     $('stroke-indicator').style.backgroundColor = hex;
     document.querySelectorAll('.color-swatch').forEach(s => {
       s.classList.toggle('active', s.dataset.color.toLowerCase() === hex.toLowerCase());
     });
   }
+  const hsv = { h: 217, s: .49, v: .23 };
+  function paintPicker() {
+    $('sv').style.background = `linear-gradient(transparent,#000),linear-gradient(90deg,#fff,hsl(${hsv.h},100%,50%))`;
+    $('sv-dot').style.left = hsv.s * 100 + '%'; $('sv-dot').style.top = (1 - hsv.v) * 100 + '%';
+    $('hue').value = hsv.h;
+  }
+  function readHex(hex) {
+    const [r,g,b] = [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16) / 255), max = Math.max(r,g,b), d = max - Math.min(r,g,b);
+    if (d) hsv.h = Math.round(60 * (max === r ? ((g-b)/d + 6) % 6 : max === g ? (b-r)/d + 2 : (r-g)/d + 4));
+    hsv.s = max ? d / max : 0; hsv.v = max;
+  }
+  function pickHsv() {
+    const f = n => { const k = (n + hsv.h / 60) % 6; return Math.round(255 * (hsv.v - hsv.v * hsv.s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); };
+    setColor('#' + f(5) + f(3) + f(1), true);
+  }
+  const svMove = e => {
+    if (!$('sv').hasPointerCapture(e.pointerId)) return;
+    const r = $('sv').getBoundingClientRect(), clamp = v => Math.max(0, Math.min(1, v));
+    hsv.s = clamp((e.clientX - r.left) / r.width); hsv.v = 1 - clamp((e.clientY - r.top) / r.height); pickHsv();
+  };
+  $('sv').onpointerdown = e => { $('sv').setPointerCapture(e.pointerId); svMove(e); };
+  $('sv').onpointermove = svMove;
+  $('hue').oninput = e => { hsv.h = +e.target.value; pickHsv(); };
+  $('hex').onchange = e => { const v = '#' + e.target.value.replace('#', ''); if (/^#[0-9a-f]{6}$/i.test(v)) setColor(v); else e.target.value = state.color; };
+  readHex(state.color); paintPicker(); $('hex').value = state.color;
   document.querySelectorAll('.color-swatch').forEach(s => s.onclick = () => setColor(s.dataset.color));
   $('color-picker').oninput = e => setColor(e.target.value);
-  $('size-slider').oninput = e => {
-    state.size = +e.target.value;
-    $('size-label').textContent = state.size;
-  };
+  $('size-slider').oninput = e => { state.size = +e.target.value; $('size-label').textContent = state.size; };
+  $('eraser-shape').onchange = e => state.eraserShape = e.target.value;
+  $('highlight-opacity').oninput = e => state.highlightOpacity = +e.target.value / 100;
 
   /* -------------------- Touch-First Pointer Input + Two-Finger Pinch/Pan -------------------- */
   const activePointers = new Map();
@@ -1136,8 +1714,12 @@
     }
 
     const p = toWorld(e), type = state.tool;
-    state.currentShape = { id: uid(), type, color: state.color, size: type === 'eraser' ? state.size * 3.5 : state.size };
-    if (type === 'pen' || type === 'eraser') state.currentShape.points = [p];
+    state.currentShape = { id: uid(), type, color: state.color, size: type === 'eraser' ? state.size * 2.5 : state.size, eraserShape: state.eraserShape, opacity: state.highlightOpacity };
+    if (type === 'erase-area') state.currentShape.area = $('erase-area-shape').value;
+    state.currentShape.layer = state.activeLayer;
+    if (type === 'ngon') state.currentShape.sides = state.ngonSides;
+    if (type === 'star') { state.currentShape.starPoints = state.starPoints; state.currentShape.starInner = state.starInner; }
+    if (['pen', 'eraser', 'highlight'].includes(type) || state.currentShape.area === 'lasso') state.currentShape.points = [p];
     else Object.assign(state.currentShape, { x1: p.x, y1: p.y, x2: p.x, y2: p.y });
     if (type === 'eraser') drawShape(bCtx, state.currentShape);
     else renderActive();
@@ -1188,6 +1770,8 @@
     state.currentShape = null;
     if (s?.type === 'htr' || s?.type === 'tex') {
       if (e.type === 'pointerup') recognise(s, s.type === 'tex');
+    } else if (s?.type === 'erase-area') {
+      if (e.type === 'pointerup') eraseArea(s);
     } else if (s && (s.points || s.x1 !== s.x2 || s.y1 !== s.y2)) {
       state.shapes.push(s);
       record(() => state.shapes.pop(), () => state.shapes.push(s));
@@ -1242,22 +1826,54 @@
   window.addEventListener('blur', releaseSpace);
 
   /* -------------------- Widgets (with Touch Drag + Corner Resize Grip) -------------------- */
+  function renderLatex(view, source) {
+    const src = source.trim();
+    view.replaceChildren();
+    if (!src) return;
+    // Text with LaTeX structure goes to latex.js; pure math goes to KaTeX
+    const isDoc = /\\(documentclass|begin\{(document|itemize|enumerate)\}|(sub)*section|textbf|textit|emph)|\\\[|\$\$|(^|[^\\])\$[^$]+\$/.test(src);
+    if (isDoc && window.latexjs) {
+      try {
+        const full = src.includes('\\begin{document}') ? src : `\\documentclass{article}\\begin{document}\n${src}\n\\end{document}`;
+        const box = document.createElement('div'); box.className = 'tex-doc';
+        box.append(latexjs.parse(full, { generator: new latexjs.HtmlGenerator({ hyphenate: false }) }).domFragment());
+        view.append(box); return;
+      } catch (e) { console.warn('latex.js', e); }
+    }
+    if (isDoc && window.katex) {
+      for (const para of src.split(/\n\s*\n/)) {
+        const d = document.createElement('div'); d.className = 'p';
+        for (const part of para.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\$[^$]+\$)/)) {
+          const m = part.match(/^(\$\$|\\\[|\$)([\s\S]+?)(\$\$|\\\]|\$)$/);
+          const el = document.createElement('span');
+          if (m) katex.render(m[2], el, { throwOnError: false, displayMode: m[1] !== '$' });
+          else el.textContent = part.replace(/\\text(bf|it)\{([^}]*)\}/g, '$2');
+          d.append(el);
+        }
+        view.append(d);
+      }
+      return;
+    }
+    const blocks = /\\begin\{/.test(src) ? [src] : src.split('\n').filter(l => l.trim());
+    for (const l of blocks) {
+      const d = document.createElement('div');
+      const math = l.trim().replace(/^(\\\[|\$\$)|(\\\]|\$\$)$/g, '').replace(/\{(align|equation|gather)\*?\}/g, (m, n) => n === 'equation' ? '{gathered}' : n === 'gather' ? '{gathered}' : '{aligned}');
+      if (window.katex) katex.render(math, d, { throwOnError: false, displayMode: true });
+      else d.textContent = math;
+      view.append(d);
+    }
+  }
   function makeContent(type, data) {
     if (type === 'latex') {
       const box = document.createElement('div');
       const t = document.createElement('textarea');
       const view = document.createElement('div');
+      view.dataset.renderedText = 'true'; view.style.cssText='user-select:text;-webkit-user-select:text;overflow:auto;padding:4px;';
       box.style.cssText = 'display:flex;flex-direction:column;gap:8px;height:100%';
       t.value = data.text || '';
       t.style.cssText = 'flex:1;min-height:60px;font-family:ui-monospace,monospace;font-size:12px;';
       const show = () => {
-        view.replaceChildren(...(data.text || '').split('\n').filter(l => l.trim()).map(l => {
-          const d = document.createElement('div');
-          const src = l.trim().replace(/^\\\[|\\\]$/g, '');
-          if (window.katex) katex.render(src, d, { throwOnError: false, displayMode: true });
-          else d.textContent = src;
-          return d;
-        }));
+        renderLatex(view, data.text || '');
       };
       t.oninput = () => { data.text = t.value; show(); save(); };
       box.append(view, t);
@@ -1268,10 +1884,63 @@
       const t = document.createElement('textarea');
       t.value = data.text || '';
       t.placeholder = 'Write lesson notes, formulas, or lab steps…';
+      t.style.userSelect='text'; t.style.webkitUserSelect='text'; t.style.touchAction='pan-y';
       t.oninput = () => { data.text = t.value; save(); };
       return t;
     }
     if (type === 'solid-3d') return makeSolid(data);
+    if (type === 'timer') {
+      const box = document.createElement('div');
+      box.className = 'flex flex-col items-center justify-center gap-2 h-full';
+      const disp = document.createElement('div');
+      disp.className = 'text-3xl font-bold tabular-nums text-slate-800';
+      let sec = data.seconds ?? 60, iv = null;
+      const fmt = () => disp.textContent = `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+      fmt();
+      const row = document.createElement('div'); row.className = 'flex gap-1.5';
+      const mkBtn = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.className = 'px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-100 text-xs font-semibold'; b.onclick = fn; return b; };
+      row.append(
+        mkBtn('Start/Pause', () => { if (iv) { clearInterval(iv); iv = null; } else iv = setInterval(() => { if (sec > 0) { sec--; data.seconds = sec; fmt(); } else { clearInterval(iv); iv = null; toast('Timer finished!'); } }, 1000); }),
+        mkBtn('+1m', () => { sec += 60; data.seconds = sec; fmt(); save(); }),
+        mkBtn('Reset', () => { clearInterval(iv); iv = null; sec = 60; data.seconds = 60; fmt(); save(); })
+      );
+      box.append(disp, row); return box;
+    }
+    if (type === 'mcq') {
+      const box = document.createElement('div'); box.className = 'flex flex-col gap-1.5 text-xs';
+      const q = document.createElement('input'); q.value = data.q || 'Quick Poll Question?'; q.className = 'font-semibold border-b border-slate-200 pb-1 bg-transparent outline-none';
+      q.oninput = () => { data.q = q.value; save(); };
+      box.append(q);
+      data.opts = data.opts || [{t:'Option A',v:0},{t:'Option B',v:0},{t:'Option C',v:0},{t:'Option D',v:0}];
+      data.opts.forEach(o => {
+        const row = document.createElement('div'); row.className = 'flex items-center gap-1.5';
+        const inp = document.createElement('input'); inp.value = o.t; inp.className = 'flex-1 bg-transparent border border-slate-200 rounded px-1.5 py-0.5'; inp.oninput = () => { o.t = inp.value; save(); };
+        const btn = document.createElement('button'); btn.textContent = `+ (${o.v})`; btn.className = 'px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold';
+        btn.onclick = () => { o.v++; btn.textContent = `+ (${o.v})`; save(); };
+        row.append(inp, btn); box.append(row);
+      });
+      return box;
+    }
+    if (type === 'reveal') {
+      const box = document.createElement('div'); box.className = 'flex flex-col gap-2 h-full text-xs';
+      const p = document.createElement('textarea'); p.value = data.prompt || 'Question / Prompt'; p.className = 'h-14 border border-slate-200 rounded p-1.5'; p.oninput = () => { data.prompt = p.value; save(); };
+      const ans = document.createElement('textarea'); ans.value = data.answer || 'Hidden answer here'; ans.className = 'flex-1 border border-fuchsia-200 rounded p-1.5 bg-fuchsia-50/40'; ans.style.display = data.shown ? 'block' : 'none'; ans.oninput = () => { data.answer = ans.value; save(); };
+      const btn = document.createElement('button'); btn.textContent = data.shown ? 'Hide Answer' : 'Reveal Answer'; btn.className = 'py-1.5 rounded-lg bg-fuchsia-600 text-white font-semibold';
+      btn.onclick = () => { data.shown = !data.shown; ans.style.display = data.shown ? 'block' : 'none'; btn.textContent = data.shown ? 'Hide Answer' : 'Reveal Answer'; save(); };
+      box.append(p, btn, ans); return box;
+    }
+    if (type === 'ruler') {
+      const d = document.createElement('div');
+      d.style.cssText = 'width:100%;height:100%;background:repeating-linear-gradient(90deg,rgba(100,116,139,0.5) 0 1px,transparent 1px 10px);border-top:2px solid #475569;display:flex;align-items:flex-end;justify-content:space-between;font-size:10px;padding:2px 4px;color:#334155;';
+      d.textContent = '0   1   2   3   4   5   6   7   8   9   10 cm';
+      return d;
+    }
+    if (type === 'protractor') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 200 110'); svg.style.cssText='width:100%;height:100%;';
+      svg.innerHTML = '<path d="M10,100 A90,90 0 0,1 190,100 Z" fill="rgba(124,58,237,0.08)" stroke="#6d28d9" stroke-width="2"/><line x1="100" y1="100" x2="100" y2="10" stroke="#6d28d9" stroke-dasharray="3,3"/><circle cx="100" cy="100" r="3" fill="#6d28d9"/><text x="93" y="24" font-size="9" fill="#4c1d95">90°</text><text x="16" y="96" font-size="9" fill="#4c1d95">0°</text><text x="170" y="96" font-size="9" fill="#4c1d95">180°</text>';
+      return svg;
+    }
     const el = document.createElement({ image: 'img', video: 'video', pdf: 'iframe' }[type]);
     if (data.blob) el.src = URL.createObjectURL(data.blob);
     if (type === 'video') el.controls = true;
@@ -1287,14 +1956,25 @@
     const el = w.el = document.createElement('div');
     el.className = 'widget' + (w.type === 'note' ? ' widget-sticky' : '');
     Object.assign(el.style, { left: w.x + 'px', top: w.y + 'px', width: w.w + 'px', height: w.h + 'px' });
-    el.innerHTML = `<div class="widget-header"><span class="truncate pr-2"></span><span class="widget-actions"><button aria-label="Remove"><i data-lucide="x" class="w-4 h-4"></i></button></span></div><div class="widget-body"></div><div class="resize-handle" title="Drag to resize"></div>`;
+    if (w.locked) el.classList.add('locked');
+    el.innerHTML = `<div class="widget-header"><span class="truncate pr-2"></span><span class="widget-actions"><button data-wact="lock" title="Lock/Unlock" aria-label="Lock"><i data-lucide="${w.locked ? 'lock' : 'unlock'}" class="w-3.5 h-3.5"></i></button><button data-wact="del" aria-label="Remove"><i data-lucide="x" class="w-4 h-4"></i></button></span></div><div class="widget-body"></div><div class="resize-handle" title="Drag to resize"></div>`;
     const head = el.children[0];
     const body = el.children[1];
     const grip = el.children[2];
 
     head.firstChild.textContent = w.title;
     body.appendChild(makeContent(w.type, w.data));
-    head.querySelector('button').onclick = () => {
+    head.querySelector('[data-wact="lock"]').onclick = e => {
+      e.stopPropagation();
+      w.locked = !w.locked;
+      el.classList.toggle('locked', w.locked);
+      e.currentTarget.innerHTML = `<i data-lucide="${w.locked ? 'lock' : 'unlock'}" class="w-3.5 h-3.5"></i>`;
+      refreshIcons();
+      save();
+      toast(w.locked ? 'Widget locked' : 'Widget unlocked');
+    };
+    head.querySelector('[data-wact="del"]').onclick = () => {
+      if (w.locked) return toast('Unlock widget before removing.');
       unmount(w);
       record(() => mount(w), () => unmount(w));
     };
@@ -1307,7 +1987,7 @@
     };
     let drag;
     head.onpointerdown = e => {
-      if (e.target.closest('button') || e.button) return;
+      if (w.locked || e.target.closest('button') || e.button) return;
       e.stopPropagation();
       drag = { sx: e.clientX, sy: e.clientY, x: w.x, y: w.y };
       head.setPointerCapture(e.pointerId);
@@ -1403,11 +2083,17 @@
         return [240 + x1 * p, 190 - (y * cx - z1 * sx) * p];
       });
       ctx.clearRect(0, 0, 480, 380);
-      ctx.strokeStyle = '#7c3aed';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      for (const [a, b] of mesh.e) { ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); }
-      ctx.stroke();
+      const depths = mesh.v.map(([x,y,z]) => y * sx + z * cx);
+      const faces = (mesh.f || []).map(face => ({face,depth:face.reduce((n,i)=>n+depths[i],0)/face.length})).sort((a,b)=>a.depth-b.depth);
+      for (const item of faces) {
+        const face=item.face; if(face.length<3) continue;
+        ctx.beginPath(); ctx.moveTo(...pts[face[0]]); for(let i=1;i<face.length;i++)ctx.lineTo(...pts[face[i]]); ctx.closePath();
+        const light=Math.max(.12,Math.min(.48,.28+item.depth*.09));
+        ctx.fillStyle=`rgba(124,58,237,${light})`; ctx.fill();
+        ctx.strokeStyle='rgba(91,33,182,.35)'; ctx.lineWidth=1; ctx.stroke();
+      }
+      ctx.strokeStyle = '#6d28d9'; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (const [a, b] of mesh.e) { ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); } ctx.stroke();
     };
     let last;
     c.onpointerdown = e => { e.stopPropagation(); last = e; c.setPointerCapture(e.pointerId); };
@@ -1570,7 +2256,7 @@
       }
 
       setPdfStatus('');
-      toast(`Loaded ${count} page${count === 1 ? '' : 's'} with MuPDF`);
+      if (count) await renderAllPdfAsSlides();
     } catch (err) {
       console.error(err);
       $('pdf-page-count').textContent = 'MuPDF unavailable';
@@ -1585,6 +2271,58 @@
       if (fb) fb.onclick = () => { addWidget('pdf', file.name, 340, 420, { blob: file }); openPdfDrawer(false); };
     }
   }
+
+  function pageText(doc, i) {
+    const page = doc.loadPage(i);
+    const [x0, y0, x1, y1] = page.getBounds(), pw = x1 - x0, ph = y1 - y0;
+    const st = page.toStructuredText('preserve-whitespace');
+    const lines = JSON.parse(st.asJSON()).blocks.flatMap(b => b.lines || [])
+      .filter(l => l.text)
+      .map(l => ({ t: l.text, x: (l.bbox.x - x0) / pw, y: (l.bbox.y - y0) / ph, w: l.bbox.w / pw, h: l.bbox.h / ph }));
+    st.destroy?.(); page.destroy?.();
+    return lines;
+  }
+
+  // Remember the last selection: tapping a button can clear it on phones.
+  let picked = null;
+  document.addEventListener('selectionchange', () => {
+    const sel = getSelection(), layer = domLayer.querySelector('.pdf-text-layer');
+    if (state.tool !== 'text' || !layer || !sel.rangeCount || sel.isCollapsed) return;
+    const range = sel.getRangeAt(0), view = viewport.getBoundingClientRect(), c = state.camera, rects = [];
+    for (const span of layer.children) {
+      if (!range.intersectsNode(span)) continue;
+      const node = span.firstChild, part = document.createRange();
+      part.setStart(node, range.startContainer === node ? range.startOffset : 0);
+      part.setEnd(node, range.endContainer === node ? range.endOffset : node.length);
+      if (!part.toString().trim()) continue;
+      const r = part.getBoundingClientRect();
+      rects.push({ x: (r.left - view.left - c.x) / c.zoom, y: (r.top - view.top - c.y) / c.zoom, w: r.width / c.zoom, h: r.height / c.zoom });
+    }
+    if (rects.length) picked = { slide: state.activeSlideId, text: sel.toString(), rects };
+  });
+  domLayer.addEventListener('pointerdown', () => picked = null);
+  $('text-bar').onpointerdown = e => e.preventDefault();
+
+  $('highlight-text').onclick = () => {
+    if (!picked || picked.slide !== state.activeSlideId) return toast('Select some text first.');
+    const marks = picked.rects.map(r => {
+      const inset = Math.min(r.h / 2, r.w / 2), y = r.y + r.h / 2;
+      return { id: uid(), type: 'highlight', color: '#facc15', size: r.h / 4.5, opacity: state.highlightOpacity,
+        layer: state.activeLayer, points: [{ x: r.x + inset, y }, { x: r.x + r.w - inset, y }] };
+    });
+    const add = () => { state.shapes = [...state.shapes, ...marks]; renderBoard(); save(); };
+    const remove = () => { state.shapes = state.shapes.filter(o => !marks.includes(o)); renderBoard(); save(); };
+    add(); record(remove, add);
+    picked = null; getSelection().removeAllRanges();
+  };
+
+  $('copy-page-text').onclick = async () => {
+    const chosen = picked?.slide === state.activeSlideId ? picked.text : '';
+    const text = chosen || (activeSlide()?.bgImage?.text || []).map(l => l.t).join('\n');
+    if (!text) return toast('No selectable text on this slide.');
+    try { await navigator.clipboard.writeText(text); toast(chosen ? 'Selection copied' : 'Page text copied'); }
+    catch { toast('Copy blocked. Long-press the text to copy it.'); }
+  };
 
   async function renderAllPdfAsSlides() {
     if (!pdfState.doc || !pdfState.count) return;
@@ -1603,16 +2341,15 @@
         const ratio = Math.min(maxW / hi.width, maxH / hi.height, 1.5);
         const w = Math.max(200, Math.round(hi.width * ratio));
         const h = Math.max(160, Math.round(hi.height * ratio));
-        slide.widgets.push({
-          id: uid(),
-          type: 'image',
+        slide.bgImage = {
+          blob: hi.blob,
+          text: pageText(pdfState.doc, i),
           title: `Page ${i + 1}`,
           x: Math.round((viewport.clientWidth - w) / 2),
           y: Math.round((viewport.clientHeight - h) / 2),
           w,
-          h,
-          data: { blob: hi.blob }
-        });
+          h
+        };
         state.slides.push(slide);
         if (!firstNewSlide) firstNewSlide = slide;
       }
@@ -1645,15 +2382,56 @@
   $('render-all-slides-btn').onclick = renderAllPdfAsSlides;
 
   /* -------------------- Handwriting Recognition (TrOCR / LaTeX) -------------------- */
-  const readers = {};
+  const readers = {}, working = {};
   let reading = false;
-  function loadReader(math) {
-    const id = math ? 'onnx-community/latex_finetuned-ONNX' : 'Xenova/trocr-small-handwritten';
-    readers[id] ??= import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1')
-      .then(t => t.pipeline('image-to-text', id, { dtype: 'q8' }))
-      .catch(e => { delete readers[id]; throw e; });
-    return readers[id];
+  const MODELS = {
+    text: [['Xenova/trocr-small-handwritten', 'q8'], ['Xenova/trocr-small-handwritten', 'fp32']],
+    math: [['onnx-community/latex_finetuned-ONNX', 'q8'], ['Xenova/texify2', 'q8']]
+  };
+  async function getReader(kind, i, progress) {
+    const [id, dtype] = MODELS[kind][i], key = id + dtype;
+    try {
+      readers[key] ??= import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1')
+        .then(t => t.pipeline('image-to-text', id, { dtype, device: 'wasm', progress_callback: progress }));
+      return await readers[key];
+    } catch (e) { delete readers[key]; throw e; }
   }
+  async function readImage(math, url, opts) {
+    const kind = math ? 'math' : 'text';
+    let error;
+    for (let i = working[kind] || 0; i < MODELS[kind].length; i++) {
+      try {
+        const out = await (await getReader(kind, i))(url, opts);
+        working[kind] = i;
+        setModelStatus(kind, 'Ready');
+        return out;
+      } catch (e) { console.error(MODELS[kind][i], e); delete readers[MODELS[kind][i].join('')]; error = e; }
+    }
+    throw error;
+  }
+  function setModelStatus(kind, text) { $('status-' + kind).textContent = text; }
+  async function downloadModel(kind, button) {
+    if (location.protocol === 'file:') return setModelStatus(kind, 'Needs HTTPS or localhost, not file://');
+    button.disabled = true;
+    let error;
+    for (let i = 0; i < MODELS[kind].length; i++) {
+      try {
+        setModelStatus(kind, 'Starting…');
+        await getReader(kind, i, p => { if (p.status === 'progress') setModelStatus(kind, `${p.file.split('/').pop()}: ${Math.round(p.progress)}%`); });
+        working[kind] = i;
+        setModelStatus(kind, 'Ready');
+        button.textContent = 'Downloaded';
+        try { localStorage.setItem('scienceboard-model-' + kind, '1'); } catch {}
+        return;
+      } catch (e) { console.error(MODELS[kind][i], e); error = e; }
+    }
+    button.disabled = false;
+    setModelStatus(kind, 'Failed: ' + String(error?.message || error).slice(0, 120));
+  }
+  document.querySelectorAll('[data-model]').forEach(b => {
+    b.onclick = () => downloadModel(b.dataset.model, b);
+    try { if (localStorage.getItem('scienceboard-model-' + b.dataset.model)) { setModelStatus(b.dataset.model, 'Downloaded earlier'); b.textContent = 'Load'; } } catch {}
+  });
   function bounds(list) {
     const p = list.flatMap(s => s.points), xs = p.map(q => q.x), ys = p.map(q => q.y);
     const low = a => a.reduce((m, v) => Math.min(m, v));
@@ -1681,20 +2459,56 @@
       return chunks.map(c => c.map(i => i.s));
     });
   }
-  function lineImage(strokes) {
+  function lineImage(strokes, math = false, zoom) {
     const set = new Set(strokes), b = bounds(strokes), pad = 16;
-    const k = Math.min(4, 96 / Math.max(24, b.y2 - b.y1));
+    const k = zoom || Math.min(4, 96 / Math.max(24, b.y2 - b.y1));
     const ink = document.createElement('canvas');
     ink.width = (b.x2 - b.x1) * k + pad * 2;
     ink.height = (b.y2 - b.y1) * k + pad * 2;
     const g = ink.getContext('2d');
     g.setTransform(k, 0, 0, k, pad - b.x1 * k, pad - b.y1 * k);
-    for (const s of state.shapes) if (set.has(s) || s.type === 'eraser') drawShape(g, { ...s, color: '#000' });
+    for (const s of state.shapes) if (set.has(s) || s.type === 'eraser' || s.type === 'erase-area') drawShape(g, { ...s, color: '#000' });
     g.globalCompositeOperation = 'destination-over';
     g.fillStyle = '#fff';
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillRect(0, 0, ink.width, ink.height);
+    if (math) {
+      // TrOCR-LaTeX performs best on a landscape 3:2 expression image; pad without distorting handwriting.
+      const framed = document.createElement('canvas'); framed.width = 384; framed.height = 256;
+      const fg = framed.getContext('2d'); fg.fillStyle = '#fff'; fg.fillRect(0,0,framed.width,framed.height);
+      const scale = Math.min((framed.width-24)/ink.width,(framed.height-24)/ink.height);
+      const dw=ink.width*scale, dh=ink.height*scale;
+      fg.drawImage(ink,(framed.width-dw)/2,(framed.height-dh)/2,dw,dh);
+      return framed.toDataURL();
+    }
     return ink.toDataURL();
+  }
+  let proofReader;
+  function loadProof() {
+    proofReader ??= (async () => {
+      if (!navigator.gpu || !await navigator.gpu.requestAdapter()) throw new Error('WebGPU is not available in this browser');
+      const t = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.0.0');
+      const id = 'onnx-community/GLM-OCR-ONNX';
+      const progress = x => { if (x.status === 'progress') setModelStatus('proof', `${x.file.split('/').pop()}: ${Math.round(x.progress)}%`); };
+      const processor = await t.AutoProcessor.from_pretrained(id, { progress_callback: progress });
+      const model = await t.AutoModelForImageTextToText.from_pretrained(id, { dtype: 'q4f16', device: 'webgpu', progress_callback: progress });
+      setModelStatus('proof', 'Ready');
+      return { t, processor, model };
+    })().catch(e => { proofReader = null; setModelStatus('proof', 'Failed: ' + String(e.message || e).slice(0, 120)); throw e; });
+    return proofReader;
+  }
+  async function typeProof(strokes) {
+    const { t, processor, model } = await loadProof();
+    const b = bounds(strokes), url = lineImage(strokes, false, Math.min(2, 1500 / Math.max(b.x2 - b.x1, b.y2 - b.y1, 1)));
+    const prompt = processor.apply_chat_template([{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: 'Text Recognition:' }] }], { add_generation_prompt: true });
+    const inputs = await processor(prompt, await t.load_image(url), { add_special_tokens: false });
+    const out = await model.generate({ ...inputs, max_new_tokens: 2048 });
+    let text = processor.batch_decode(out.slice(null, [inputs.input_ids.dims.at(-1), null]), { skip_special_tokens: true })[0]
+      .replace(/```\w*/g, '').replace(/\\\(\s*|\s*\\\)/g, '$').trim();
+    if (!text) throw new Error('No transcription returned');
+    // One paragraph per written line, leaving display math intact
+    text = text.split(/(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\])/).map((part, i) => i % 2 ? part : part.replace(/\n+/g, '\n\n')).join('');
+    return /proof/i.test(text) ? text : '\\textbf{Proof.}\n\n' + text;
   }
   async function recognise(r, math) {
     if (reading) return toast('Still reading the last selection.');
@@ -1707,23 +2521,26 @@
     if (!picked.length) return toast('No pen writing inside the box.');
     reading = true;
     try {
-      toast('Reading… first use downloads the AI model.');
-      const read = await loadReader(math), text = [];
-      for (const line of splitLines(picked, math)) {
+      const key = math && $('use-proof').checked;
+      if (!key && location.protocol === 'file:') throw new Error('AI model loading requires HTTPS or localhost; browsers block remote ES modules on file:// pages.');
+      toast(key ? 'Reading the whole proof with GLM-OCR…' : math ? 'Loading math handwriting model. First use downloads a large model; Wi-Fi recommended.' : 'Loading handwriting model. First use downloads the AI model.');
+      const text = [];
+      if (key) text.push(await typeProof(picked));
+      for (const line of key ? [] : splitLines(picked, math)) {
         const words = [];
-        for (const chunk of line) words.push((await read(lineImage(chunk), { max_new_tokens: 256 }))[0].generated_text.trim());
-        text.push(math ? `\\[ ${words.join(' ')} \\]` : words.join(' '));
+        for (const chunk of line) words.push((await readImage(math, lineImage(chunk, math), { max_new_tokens: math ? 128 : 160 }))[0]?.generated_text?.trim() || '');
+        text.push(math ? `\\[ ${words.join(' ').replace(/\s*\n\s*/g, ' ')} \\]` : words.join(' '));
       }
       if (!picked.every(s => state.shapes.includes(s))) return toast('Writing changed; nothing converted.');
       const b = bounds(picked);
       const w = buildWidget({
         id: uid(),
         type: math ? 'latex' : 'note',
-        title: math ? 'LaTeX' : 'Converted text',
+        title: key ? 'Typed proof' : math ? 'LaTeX' : 'Converted text',
         x: b.x1,
         y: b.y1,
-        w: Math.max(260, b.x2 - b.x1 + 40),
-        h: Math.max(math ? 220 : 140, b.y2 - b.y1 + 60),
+        w: Math.max(key ? 420 : 260, b.x2 - b.x1 + 40),
+        h: Math.max(key ? 420 : math ? 220 : 140, b.y2 - b.y1 + 60),
         data: { text: text.join('\n') }
       });
       let old;
@@ -1736,7 +2553,8 @@
       toast('Converted! Check the text for accuracy.');
     } catch (e) {
       console.error(e);
-      toast('Could not convert. Check your internet connection.');
+      const msg = String(e?.message || e);
+      toast(msg.includes('file://') ? 'AI recognition needs HTTPS or localhost (not file://).' : 'Could not convert: ' + msg.slice(0, 140));
     } finally { reading = false; }
   }
 
@@ -1744,11 +2562,13 @@
   function compose() {
     const boxes = state.widgets.map(measure).map(w => [w.x, w.y, w.x + w.w, w.y + w.h]);
     for (const s of state.shapes) {
-      if (s.type === 'eraser') continue;
+      if (s.type === 'eraser' || s.type === 'erase-area') continue;
       for (const p of s.points || [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }]) {
         boxes.push([p.x - s.size, p.y - s.size, p.x + s.size, p.y + s.size]);
       }
     }
+    const bg = activeSlide()?.bgImage, bgEl = domLayer.querySelector('.slide-bg-image');
+    if (bg) boxes.push([bg.x, bg.y, bg.x + bg.w, bg.y + bg.h]);
     if (!boxes.length) boxes.push([0, 0, 800, 600]);
     const low = i => boxes.reduce((m, b) => Math.min(m, b[i]), Infinity);
     const high = i => boxes.reduce((m, b) => Math.max(m, b[i]), -Infinity);
@@ -1765,6 +2585,7 @@
     const [out, g] = make(), [ink, ig] = make();
     g.fillStyle = '#f8fafc';
     g.fillRect(x, y, bw, bh);
+    if (bg && bgEl?.naturalWidth) g.drawImage(bgEl, bg.x, bg.y, bg.w, bg.h);
     for (const w of state.widgets) {
       g.save();
       g.beginPath();
@@ -1839,6 +2660,7 @@
     syncActiveSlideToDeck();
     const zip = new JSZip();
     const deck = state.slides.map(slide => ({
+      bgImage: slide.bgImage && (zip.file(`assets/${slide.id}-bg.png`, slide.bgImage.blob), { ...slide.bgImage, blob: undefined, file: `assets/${slide.id}-bg.png` }),
       id: slide.id,
       name: slide.name,
       camera: slide.camera,
@@ -1853,6 +2675,125 @@
     zip.file('board.json', JSON.stringify({ version: 3, activeSlideId: state.activeSlideId, slides: deck }, null, 2));
     zip.file('preview.png', compose().toDataURL().split(',')[1], { base64: true });
     download(await zip.generateAsync({ type: 'blob' }), 'science-deck.zip');
+  };
+
+  /* -------------------- Classroom Features JS -------------------- */
+  // Update background selector to support cartesian & polar
+  const origApplyBg = applyBackground;
+  applyBackground = v => {
+    state.boardBg = v;
+    viewport.classList.toggle('plain', v === 'plain' || v === 'cartesian' || v === 'polar');
+    $('board-bg').value = v;
+    try { localStorage.setItem('scienceboard-bg', v); } catch {}
+    renderBoard();
+  };
+  $('board-bg').onchange = e => applyBackground(e.target.value);
+  $('toggle-teacher-layer').onchange = e => { state.showTeacherLayer = e.target.checked; renderBoard(); };
+  $('toggle-snap').onchange = e => { state.snapEnabled = e.target.checked; toast(state.snapEnabled ? 'Snap enabled' : 'Snap disabled'); };
+  $('layer-select').onchange = e => { state.activeLayer = e.target.value; toast('Drawing on ' + (state.activeLayer === 'teacher' ? 'Teacher Key' : 'Student') + ' layer'); };
+  $('clear-student-btn').onclick = () => {
+    const old = state.shapes;
+    const next = old.filter(s => (s.layer || 'student') === 'teacher');
+    if (next.length === old.length) return toast('No student strokes to clear.');
+    const redo = () => state.shapes = next;
+    record(() => state.shapes = old, redo);
+    redo(); renderBoard(); toast('Cleared Student Layer');
+  };
+
+  // Classroom widget buttons
+  $('add-timer-btn').onclick = () => { closePopovers(); addWidget('timer', 'Timer', 220, 150, { seconds: 60 }); };
+  $('add-mcq-btn').onclick = () => { closePopovers(); addWidget('mcq', 'Quick Poll / MCQ', 260, 210, {}); };
+  $('add-reveal-btn').onclick = () => { closePopovers(); addWidget('reveal', 'Reveal Answer', 260, 210, { shown: false }); };
+  $('add-ruler-btn').onclick = () => { closePopovers(); addWidget('ruler', 'Ruler', 320, 120, {}); };
+  $('add-protractor-btn').onclick = () => { closePopovers(); addWidget('protractor', 'Protractor', 260, 180, {}); };
+
+  // Presenter mode
+  const togglePresenter = () => {
+    const on = document.body.classList.toggle('presenter');
+    if (on) closePopovers();
+    toast(on ? 'Presenter mode ON (press P to exit)' : 'Presenter mode OFF');
+  };
+  $('presenter-btn').onclick = togglePresenter;
+  $('presenter-exit-pill').onclick = togglePresenter;
+
+  // Slide Overview Grid Modal (reorder, jump, hide/reveal)
+  function renderOverviewGrid() {
+    const grid = $('overview-grid');
+    grid.replaceChildren(...state.slides.map((s, i) => {
+      const card = document.createElement('div');
+      const isCurrent = s.id === state.activeSlideId;
+      card.className = `rounded-2xl border p-3 flex flex-col gap-2 ${isCurrent ? 'border-violet-500 bg-violet-50/70' : 'border-slate-200 bg-slate-50'} ${s.hidden ? 'opacity-50' : ''}`;
+      card.innerHTML = `<div class="flex items-center justify-between"><span class="text-xs font-bold">#${i+1} ${esc(s.name)}</span><span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${s.hidden ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${s.hidden ? 'Hidden' : 'Visible'}</span></div>
+        <div class="text-[11px] text-slate-500">${(s.shapes||[]).length} strokes · ${(s.widgets||[]).length} items</div>
+        <div class="flex items-center gap-1 mt-1">
+          <button data-ov="go" class="flex-1 py-1 rounded-lg bg-violet-600 text-white text-xs font-semibold">Open</button>
+          <button data-ov="up" title="Move Earlier" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs">◀</button>
+          <button data-ov="dn" title="Move Later" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs">▶</button>
+          <button data-ov="hide" title="Hide/Reveal" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs">${s.hidden ? 'Show' : 'Hide'}</button>
+        </div>`;
+      card.querySelector('[data-ov="go"]').onclick = () => { switchSlide(s.id); $('overview-modal').classList.add('hidden'); };
+      card.querySelector('[data-ov="up"]').onclick = () => { if (i > 0) { [state.slides[i-1], state.slides[i]] = [state.slides[i], state.slides[i-1]]; renderOverviewGrid(); renderSlidesUI(); save(); } };
+      card.querySelector('[data-ov="dn"]').onclick = () => { if (i < state.slides.length - 1) { [state.slides[i+1], state.slides[i]] = [state.slides[i], state.slides[i+1]]; renderOverviewGrid(); renderSlidesUI(); save(); } };
+      card.querySelector('[data-ov="hide"]').onclick = () => { s.hidden = !s.hidden; renderOverviewGrid(); renderSlidesUI(); save(); };
+      return card;
+    }));
+  }
+  const openOverview = () => { closePopovers(); renderOverviewGrid(); $('overview-modal').classList.remove('hidden'); refreshIcons(); };
+  $('overview-btn').onclick = openOverview;
+  $('close-overview-btn').onclick = () => $('overview-modal').classList.add('hidden');
+  $('overview-add-slide-btn').onclick = () => { addSlide(); renderOverviewGrid(); };
+
+  // Keyboard shortcuts: P for presenter, G for overview
+  window.addEventListener('keydown', e => {
+    if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'p') togglePresenter();
+    if (k === 'g') openOverview();
+    if (k === 'escape' && document.body.classList.contains('presenter')) togglePresenter();
+  });
+
+  // Export Blank Handout PDF (hides teacher key layer)
+  $('export-blank-pdf-btn').onclick = () => {
+    closePopovers();
+    if (!window.jspdf) return toast('PDF library did not load.');
+    const prev = state.showTeacherLayer;
+    state.showTeacherLayer = false;
+    const c = compose(), format = [c.width, c.height];
+    const pdf = new window.jspdf.jsPDF({ orientation: c.width > c.height ? 'l' : 'p', unit: 'px', format, hotfixes: ['px_scaling'] });
+    pdf.addImage(c.toDataURL(), 'PNG', 0, 0, ...format);
+    state.showTeacherLayer = prev;
+    download(pdf.output('blob'), 'science-blank-handout.pdf');
+  };
+
+  // Import Deck (.ZIP)
+  $('import-zip-btn').onclick = () => { closePopovers(); $('zip-input').click(); };
+  $('zip-input').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f || !window.JSZip) return;
+    try {
+      const zip = await JSZip.loadAsync(f);
+      const raw = await zip.file('board.json')?.async('string');
+      if (!raw) throw new Error('Invalid deck ZIP (missing board.json).');
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data.slides) || !data.slides.length) throw new Error('No slides in deck.');
+      for (const slide of data.slides) {
+        slide.undoStack = []; slide.redoStack = [];
+        if (slide.bgImage?.file) slide.bgImage.blob = await zip.file(slide.bgImage.file)?.async('blob');
+        for (const w of (slide.widgets || [])) {
+          if (w.data && w.data.file && zip.file(w.data.file)) {
+            w.data.blob = await zip.file(w.data.file).async('blob');
+            delete w.data.file;
+          }
+        }
+      }
+      state.slides = data.slides;
+      loadSlideIntoView(state.slides.find(s => s.id === data.activeSlideId) || state.slides[0]);
+      save();
+      toast('Imported deck: ' + state.slides.length + ' slides');
+    } catch (err) {
+      console.error(err);
+      toast('Import failed: ' + (err.message || err));
+    }
   };
 
   /* -------------------- Bootstrap -------------------- */
@@ -1870,6 +2811,7 @@
           id: s.id,
           name: s.name || 'Slide',
           camera: s.camera || { x: 0, y: 0, zoom: 1 },
+          bgImage: s.bgImage,
           shapes: s.shapes || [],
           widgets: s.widgets || [],
           undoStack: [],
