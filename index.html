@@ -2578,7 +2578,7 @@
       };
       if (freeMB !== null && freeMB < 800) console.warn(`Only ${freeMB} MB of browser storage free; the model may not be cached`);
       const processor = await t.AutoProcessor.from_pretrained(id, { progress_callback: progress });
-      const model = await t.AutoModelForImageTextToText.from_pretrained(id, { dtype: 'q4f16', device: 'webgpu', progress_callback: progress });
+      const model = await t.AutoModelForImageTextToText.from_pretrained(id, { dtype: 'q4f16', device: 'webgpu', use_external_data_format: true, progress_callback: progress });
       setModelStatus('proof', 'Ready');
       return { t, processor, model };
     })().catch(e => {
