@@ -35,6 +35,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js" defer></script>
 
   <!-- NGL Viewer (PDB 3D Protein/Molecule Rendering) -->
   <script src="https://unpkg.com/ngl@2.0.0-dev.37/dist/ngl.js" defer></script>
@@ -93,6 +95,23 @@
       touch-action: none;
     }
     body #viewport.plain { background-image: none !important; }
+
+    .a4-page { position: relative; width: 100%; height: 100%; }
+    .a4-page > div, .a4-page svg { width: 100%; height: 100%; display: block; }
+    .a4-pick { position: absolute; top: 4px; right: 4px; font-size: 11px; padding: 2px 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #0f172a; }
+    .a4-paper { fill: #fff; }
+    .a4-line { stroke: #b6c9e4; stroke-width: .3; fill: none; }
+    .a4-margin { stroke: #e08a8a; stroke-width: .4; fill: none; }
+    .a4-dot { fill: #94a3b8; }
+    .a4-label { fill: #64748b; font-size: 5px; }
+    body.night .a4-paper { fill: #111c30; }
+    body.night .a4-line { stroke: #31466b; }
+
+    .widget:not(.locked) .resize-handle:is(.rh-n, .rh-s, .rh-e, .rh-w) { cursor: move; touch-action: none; }
+
+    .a4-ocr { position: absolute; top: 4px; left: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #6d28d9; }
+    .a4-text { fill: #0f172a; font-family: system-ui, sans-serif; }
+    body.night .a4-text { fill: #f1f5f9; }
 
     /* Top Brand Bar */
     #top-brand-bar {
@@ -170,6 +189,7 @@
       z-index: 1;
     }
     body.select-mode #dom-layer,
+    body.widget-mode #dom-layer,
     body.textmode #dom-layer {
       z-index: 6;
     }
@@ -763,7 +783,145 @@
       text-overflow: ellipsis;
     }
     #toast.show { opacity: 0.96; transform: translateX(-50%) translateY(0); }
-  </style>
+
+    /* Krita-inspired brush docker */
+    #ink-popover, #eraser-popover { color: #1e293b; }
+    #brush-grid .brush-choice {
+      min-height: 54px; padding: 25px 5px 7px; position:relative; justify-content:center;
+      border-radius:10px; border:1px solid #dbe2ea; background:#fff; color:#475569;
+      font-size:10px; font-weight:650; text-align:center; transition:.15s ease;
+    }
+    #brush-grid .brush-choice::before {
+      content:''; position:absolute; top:8px; left:50%; transform:translateX(-50%);
+      width:32px; height:8px; border-radius:99px; background:linear-gradient(90deg,#64748b,#334155);
+      box-shadow:0 0 0 1px rgba(15,23,42,.08);
+    }
+    #brush-grid [data-brush="fountain"]::before { height:4px; transform:translateX(-50%) rotate(-12deg); background:#db2777; }
+    #brush-grid [data-brush="marker"]::before { height:12px; border-radius:3px; background:#f59e0b; }
+    #brush-grid [data-brush="dashed"]::before { background:repeating-linear-gradient(90deg,#64748b 0 5px,transparent 5px 8px); box-shadow:none; }
+    #brush-grid [data-brush="dotted"]::before { height:8px; background:radial-gradient(circle,#64748b 2px,transparent 2.5px) 0 0/7px 8px; box-shadow:none; }
+    #brush-grid [data-brush="spray"]::before { height:14px; background:radial-gradient(circle,#8b5cf6 1px,transparent 2px) 0 0/6px 6px; box-shadow:none; }
+    #brush-grid [data-brush="freehand"]::before { height:5px; background:#0d9488; transform:translateX(-50%) rotate(8deg); }
+    #brush-grid [data-brush="mypaint"]::before { height:10px; background:linear-gradient(90deg,#8b5cf6,#ec4899,#f59e0b); }
+    #brush-grid [data-tool="highlight"]::before { height:13px; border-radius:3px; background:#facc15; opacity:.65; }
+    #brush-grid .brush-choice.active { background:#ede9fe; border-color:#8b5cf6; color:#5b21b6; box-shadow:inset 0 0 0 1px #a78bfa,0 2px 7px #7c3aed20; }
+    #brush-grid .brush-choice:hover { border-color:#a78bfa; background:#f5f3ff; }
+    #mp-preview { background:#f5f3ff; color:#6d28d9; border-color:#ddd6fe; }
+    #ink-popover input[type=range], #eraser-popover input[type=range] { accent-color:#7c3aed; height:5px; }
+    .eraser-mode-btn { display:flex; align-items:center; justify-content:center; gap:7px; min-height:48px; border:1px solid #e2e8f0; border-radius:11px; background:#fff; color:#475569; font-size:11px; font-weight:650; }
+    .eraser-mode-btn.active { border-color:#fb7185; background:#fff1f2; color:#be123c; }
+    body.night #ink-popover, body.night #eraser-popover { background:rgba(15,23,42,.98); border-color:#475569; color:#f8fafc; }
+    body.night #ink-popover .text-slate-800, body.night #eraser-popover .text-slate-800 { color:#f8fafc; }
+    body.night #ink-popover .text-slate-500, body.night #eraser-popover .text-slate-500,
+    body.night #ink-popover .text-slate-600, body.night #eraser-popover .text-slate-600 { color:#cbd5e1; }
+    body.night #ink-popover .bg-slate-50 { background:#111c30; }
+    body.night #ink-popover .border-slate-200, body.night #eraser-popover .border-slate-200 { border-color:#475569; }
+    body.night #brush-grid .brush-choice, body.night .eraser-mode-btn { background:#1e293b; border-color:#475569; color:#e2e8f0; }
+    body.night #brush-grid .brush-choice.active { background:rgba(124,58,237,.3); border-color:#a78bfa; color:#fff; }
+    body.night #brush-grid .brush-choice:hover, body.night .eraser-mode-btn:hover { background:#29364d; }
+    body.night .eraser-mode-btn.active { background:rgba(225,29,72,.2); border-color:#fb7185; color:#fecdd3; }
+    body.night #mp-preview { background:rgba(124,58,237,.2); border-color:#8b5cf6; color:#ddd6fe; }
+    body.night #ink-popover select, body.night #eraser-popover select { background:#1e293b; border-color:#64748b; color:#f8fafc; }
+
+    .brush-browser { width:min(900px,100%); max-height:min(88dvh,900px); overflow:auto; border-radius:20px; padding:16px; background:#f8fafc; color:#0f172a; box-shadow:0 28px 90px #0008; }
+    .brush-browser header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; }
+    .brush-browser-title { font-size:17px; font-weight:800; letter-spacing:-.03em; }
+    .brush-browser-sub { font-size:11px; color:#64748b; margin-top:3px; }
+    .brush-browser header [data-x] { width:34px; height:34px; border-radius:10px; background:#e2e8f0; font-size:23px; line-height:1; }
+    .brush-browser-toolbar { display:flex; justify-content:space-between; gap:10px; padding:12px 2px; font-size:10px; color:#64748b; }
+    .brush-browser-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr)); gap:10px; }
+    .brush-browser-card { min-width:0; text-align:left; padding:9px; border:1px solid #dbe2ea; border-radius:13px; background:#fff; color:#334155; transition:.15s; }
+    .brush-browser-card canvas { display:block; width:100%; height:66px; border-radius:8px; background:repeating-linear-gradient(0deg,#f8fafc,#f8fafc 20px,#f1f5f9 21px); }
+    .brush-browser-card-name { display:block; font-size:12px; font-weight:750; margin-top:8px; text-transform:capitalize; }
+    .brush-browser-card-meta { display:block; font-size:9px; color:#94a3b8; margin-top:2px; }
+    .brush-browser-card.selected, .brush-browser-card:hover { border-color:#8b5cf6; box-shadow:0 0 0 2px #8b5cf620; }
+    .brush-browser.night { background:#0f172a; color:#f8fafc; }
+    .brush-browser.night header { border-color:#334155; }
+    .brush-browser.night .brush-browser-sub, .brush-browser.night .brush-browser-toolbar { color:#94a3b8; }
+    .brush-browser.night header [data-x] { background:#334155; color:#fff; }
+    .brush-browser.night .brush-browser-card { background:#1e293b; color:#f1f5f9; border-color:#475569; }
+    .brush-browser.night .brush-browser-card canvas { background:repeating-linear-gradient(0deg,#172033,#172033 20px,#1e293b 21px); }
+    @media(max-width:520px) { .brush-browser { padding:12px; border-radius:16px; } .brush-browser-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; } .brush-browser-card { padding:7px; } }
+
+    /* Unified drawer surfaces and mobile sheet behavior */
+    #board-settings, #slides-drawer, #pdf-drawer {
+      box-shadow: 0 24px 70px rgba(15,23,42,.2), 0 4px 16px rgba(15,23,42,.08);
+      overscroll-behavior: contain;
+    }
+    #board-settings { width: min(360px, 90vw); padding-left: 18px; padding-right: 18px; gap: 14px; }
+    #board-settings > div:first-child {
+      position: sticky; top: -16px; z-index: 3; margin: -16px -18px 2px;
+      padding: 14px 18px; min-height: 58px; background: rgba(255,255,255,.94);
+      border-bottom: 1px solid #e2e8f0; backdrop-filter: blur(16px);
+    }
+    #board-settings > div:first-child span { font-size: 15px; letter-spacing: -.02em; }
+    #board-settings > label { padding: 11px 12px; border: 1px solid #e8edf4; border-radius: 14px; background: #f8fafc; min-height: 48px; }
+    #board-settings select, #board-settings input:not([type=checkbox]) { border-radius: 10px; }
+    #board-settings button, #slides-drawer button, #pdf-drawer button { transition: background .15s, border-color .15s, transform .15s; }
+    #slides-drawer, #pdf-drawer { border-color: #e2e8f0; }
+    #slides-drawer > div:first-child, #pdf-drawer > div:first-child {
+      min-height: 60px; background: rgba(255,255,255,.92); backdrop-filter: blur(16px);
+    }
+    #slides-drawer .p-3, #pdf-drawer .p-3 { padding: 14px; }
+    #slides-drawer button, #pdf-drawer button { border-radius: 12px; }
+    body.night #board-settings > div:first-child,
+    body.night #slides-drawer > div:first-child,
+    body.night #pdf-drawer > div:first-child { background: rgba(15,23,42,.94); border-color: #334155; }
+    body.night #board-settings > label { background: #1e293b; border-color: #334155; }
+    @media (max-width: 767px) {
+      #slides-drawer { max-height: min(78dvh, 720px); border-radius: 26px 26px 0 0; }
+      #slides-drawer::before { content: ''; display: block; width: 38px; height: 4px; border-radius: 99px; background: #cbd5e1; margin: 9px auto 0; flex: 0 0 auto; }
+      #slides-drawer > div:first-child { border-radius: 22px 22px 0 0; }
+      #board-settings { width: min(390px, 92vw); }
+      #ink-popover { max-height: min(72dvh, 620px); overflow-y: auto; }
+    }
+
+  
+
+    /* Night-mode surfaces: keep widget cards, controls and nested panels readable. */
+    body.night .widget,
+    body.night .widget .widget-body,
+    body.night .widget .widget-body > div,
+    body.night .widget .widget-body > section {
+      background-color: #172033;
+      color: #f8fafc;
+    }
+    body.night .widget .widget-header { background-color: #263449; }
+    body.night .widget .widget-body [class~="bg-white"],
+    body.night .widget .widget-body [class~="bg-slate-50"],
+    body.night .widget .widget-body [class~="bg-gray-50"],
+    body.night .widget .widget-body [style*="background: white"],
+    body.night .widget .widget-body [style*="background-color: white"],
+    body.night .widget .widget-body [style*="background:#fff"],
+    body.night .widget .widget-body [style*="background: #fff"] {
+      background-color: #243247 !important;
+      background-image: none !important;
+      border-color: #475569 !important;
+    }
+    body.night .widget .widget-body input,
+    body.night .widget .widget-body textarea,
+    body.night .widget .widget-body select {
+      background-color: #111c2e;
+      border-color: #52627a;
+      color: #f8fafc;
+    }
+    body.night .widget .widget-body button:not(.bg-violet-600):not(.bg-red-600) {
+      background-color: #263449;
+      border-color: #52627a;
+      color: #f1f5f9;
+    }
+    body.night .widget .widget-body button:hover { background-color: #33465f; }
+    body.night #slides-drawer [class~="bg-white"],
+    body.night #overview-modal [class~="bg-white"],
+    body.night #slides-drawer [class~="bg-slate-50"],
+    body.night #overview-modal [class~="bg-slate-50"] {
+      background-color: #1e293b !important;
+      border-color: #475569 !important;
+      color: #f8fafc;
+    }
+    body.night .widget-sticky { background-color: #25344a; }
+    body.night .widget-sticky .widget-header { background-color: #334155; }
+</style>
 </head>
 <body class="select-none">
 
@@ -884,6 +1042,8 @@
       <select id="board-bg" class="rounded-lg border border-slate-200 px-2 py-1.5 bg-white">
         <option value="dotted">Dotted</option>
         <option value="plain">Plain</option>
+        <option value="ruled">Ruled notebook</option>
+        <option value="grid">Squared paper</option>
         <option value="cartesian">Cartesian Grid + Axes</option>
         <option value="polar">Polar Grid</option>
         <option value="both">Cartesian + Polar</option>
@@ -1028,19 +1188,9 @@
       <div id="sv" style="position:relative;height:120px;border-radius:10px;touch-action:none;cursor:crosshair"><span id="sv-dot" style="position:absolute;width:14px;height:14px;margin:-7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 3px #000;pointer-events:none"></span></div>
       <input id="hue" type="range" min="0" max="360" aria-label="Hue" style="-webkit-appearance:none;appearance:none;height:12px;border-radius:6px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)" />
       <input id="hex" aria-label="Hex colour" maxlength="7" class="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700" />
-      <label class="flex items-center justify-between text-xs text-slate-600">Area eraser shape
-        <select id="erase-area-shape" class="rounded-lg border border-slate-200 px-2 py-1 bg-white text-xs"><option value="rect">Rectangle</option><option value="circle">Ellipse</option><option value="lasso">Freehand</option></select>
+      <label class="flex items-center justify-between gap-2 text-xs text-slate-600">Highlighter opacity
+        <input id="highlight-opacity" type="range" min="10" max="80" value="38" class="w-24 accent-violet-600" />
       </label>
-      <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>Tool size</span><span id="size-label">3</span></div>
-      <input type="range" id="size-slider" min="1" max="48" value="3" class="w-full accent-violet-600" />
-      <div class="flex items-center justify-between gap-2 text-xs text-slate-600">
-        <label class="flex items-center gap-2">Eraser tip
-          <select id="eraser-shape" class="rounded-lg border border-slate-200 px-2 py-1 bg-white text-xs"><option value="round">Round</option><option value="square">Square</option></select>
-        </label>
-        <label class="flex items-center gap-2">Opacity
-          <input id="highlight-opacity" type="range" min="10" max="80" value="38" class="w-20 accent-violet-600" />
-        </label>
-      </div>
       <div class="flex items-center justify-between gap-2" id="color-swatches">
         <button data-color="#1e293b" class="color-swatch active w-8 h-8 rounded-full bg-slate-800 transition-transform" title="Charcoal"></button>
         <button data-color="#7c3aed" class="color-swatch w-8 h-8 rounded-full bg-violet-600 transition-transform" title="Violet"></button>
@@ -1108,34 +1258,55 @@
       </div>
     </div>
 
-    <!-- Full Brush Engine & Ink Popover -->
-    <div id="ink-popover" class="hidden w-64 bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-3 flex-col gap-2">
-      <div class="px-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 ">Pens &amp; Brushes</div>
-      <div class="grid grid-cols-2 gap-1.5" id="brush-grid">
-        <button data-tool="highlight" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Highlighter</button>
-        <button data-brush="ballpoint" class="brush-choice active px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Ballpoint</button>
-        <button data-brush="fountain" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Calligraphy</button>
-        <button data-brush="marker" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Marker</button>
-        <button data-brush="dashed" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Dashed</button>
-        <button data-brush="dotted" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Dotted</button>
-        <button data-brush="spray" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Airbrush</button>
-        <button data-brush="freehand" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Freehand</button>
-        <button data-brush="mypaint" class="brush-choice px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left">Brushlib</button>
-        <button id="mp-preview" class="px-2.5 py-1.5 rounded-lg border border-violet-400 text-xs text-left">Preview brushes</button>
-        <select id="mp-brush" hidden aria-label="Brushlib style" class="px-2 py-1.5 rounded-lg border border-violet-400 text-xs bg-transparent"></select>
+    <!-- Brush tool options — Krita-inspired compact brush docker -->
+    <div id="ink-popover" class="hidden w-[min(23rem,calc(100vw-20px))] max-h-[78dvh] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3 flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <div><div class="text-sm font-bold text-slate-800">Brush Presets</div><div class="text-[10px] text-slate-500">Select a preset · settings stay selected</div></div>
+        <span class="w-9 h-9 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center"><i data-lucide="paintbrush-2" class="w-4 h-4"></i></span>
       </div>
-      <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-100 text-[11px]">
-        <label class="flex items-center justify-between gap-2"><span>Brush Opacity</span><span id="brush-opacity-label">100%</span></label>
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-2">
+        <div class="flex items-center justify-between mb-2"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Preset library</span><span id="brush-current-name" class="text-[10px] font-semibold text-violet-600">Ballpoint</span></div>
+        <div class="grid grid-cols-3 gap-1.5" id="brush-grid">
+          <button data-tool="highlight" class="brush-choice">Highlighter</button>
+          <button data-brush="ballpoint" class="brush-choice active">Ballpoint</button>
+          <button data-brush="fountain" class="brush-choice">Calligraphy</button>
+          <button data-brush="marker" class="brush-choice">Marker</button>
+          <button data-brush="dashed" class="brush-choice">Dashed</button>
+          <button data-brush="dotted" class="brush-choice">Dotted</button>
+          <button data-brush="spray" class="brush-choice">Airbrush</button>
+          <button data-brush="freehand" class="brush-choice">Freehand</button>
+          <button data-brush="mypaint" class="brush-choice">Brushlib</button>
+        </div>
+        <button id="mp-preview" class="w-full mt-2 px-3 py-2 rounded-lg border border-violet-300 text-xs font-semibold">Browse Brushlib presets</button>
+        <select id="mp-brush" hidden aria-label="Brushlib style" class="w-full mt-2 px-2 py-2 rounded-lg border border-violet-400 text-xs bg-transparent"></select>
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Brush size</span><span id="brush-size-label" class="text-xs font-bold text-violet-600 tabular-nums">3 px</span></div>
+        <input id="brush-size-slider" type="range" min="1" max="48" value="3" class="w-full accent-violet-600"/>
+        <div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Opacity</span><span id="brush-opacity-label" class="text-xs font-bold text-violet-600">100%</span></div>
         <input id="brush-opacity" type="range" min="10" max="100" value="100" class="w-full accent-violet-600" />
-        <label class="flex items-center justify-between gap-2"><span>Smoothing</span><span id="brush-smooth-label">50%</span></label>
+        <div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Smoothing</span><span id="brush-smooth-label" class="text-xs font-bold text-violet-600">50%</span></div>
         <input id="brush-smooth" type="range" min="0" max="100" value="50" class="w-full accent-violet-600" />
       </div>
     </div>
 
-    <div id="eraser-popover" class="hidden w-60 bg-white/98 backdrop-blur-md border border-slate-200 rounded-2xl shadow-figjam-lg p-2 flex-col gap-1">
-      <div class="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Eraser Tools</div>
-      <button data-tool="eraser" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"><i data-lucide="eraser" class="w-4 h-4"></i><span>Stroke Eraser</span></button>
-      <button data-tool="erase-area" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"><i data-lucide="square-dashed" class="w-4 h-4"></i><span>Area Eraser</span></button>
+    <!-- Eraser tool options -->
+    <div id="eraser-popover" class="hidden w-[min(22rem,calc(100vw-20px))] max-h-[78dvh] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3 flex-col gap-3">
+      <div class="flex items-center justify-between"><div><div class="text-sm font-bold text-slate-800">Eraser Tools</div><div class="text-[10px] text-slate-500">Erase strokes or regions</div></div><span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center"><i data-lucide="eraser" class="w-4 h-4"></i></span></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button data-tool="eraser" class="eraser-mode-btn"><i data-lucide="eraser" class="w-4 h-4"></i><span>Stroke Eraser</span></button>
+        <button data-tool="erase-area" class="eraser-mode-btn"><i data-lucide="square-dashed" class="w-4 h-4"></i><span>Area Eraser</span></button>
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Eraser size</span><span id="size-label" class="text-xs font-bold text-rose-600">3 px</span></div>
+        <input type="range" id="size-slider" min="1" max="48" value="3" class="w-full accent-rose-500" />
+        <label class="flex items-center justify-between gap-2 text-xs text-slate-600">Area shape
+          <select id="erase-area-shape" class="rounded-lg border border-slate-200 px-2 py-2 bg-white text-xs"><option value="rect">Rectangle</option><option value="circle">Ellipse</option><option value="lasso">Freehand</option></select>
+        </label>
+        <label class="flex items-center justify-between gap-2 text-xs text-slate-600">Eraser tip
+          <select id="eraser-shape" class="rounded-lg border border-slate-200 px-2 py-2 bg-white text-xs"><option value="round">Round</option><option value="square">Square</option></select>
+        </label>
+      </div>
     </div>
 
     <!-- 3D Solids Popover -->
@@ -1281,7 +1452,7 @@
           <button id="settings-btn" title="Settings" class="w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="settings" class="w-4 h-4"></i></button>
         </div>
         <nav id="dock-nav" class="flex items-center overflow-x-auto no-scrollbar w-full">
-          <button data-tool="select" title="Select Widgets, Strokes & Shapes" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
+          <button data-tool="widget" title="Select and move widgets" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
           <button data-tool="lasso" title="Freeform Lasso Select" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="lasso" class="w-4 h-4"></i></button>
           <button data-tool="text" title="Select PDF Text" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="text-cursor" class="w-4 h-4"></i></button>
           <button data-tool="pan" title="Pan Board" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="hand" class="w-4 h-4"></i></button>
@@ -1294,7 +1465,8 @@
           <button data-tool="htr" title="Handwriting to Text" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="type" class="w-4 h-4"></i></button>
           <button data-tool="tex" title="Handwriting to LaTeX" class="tool-btn w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="sigma" class="w-4 h-4"></i></button>
           <div class="w-px h-5 bg-slate-200 mx-1 shrink-0"></div>
-          <button id="add-note-btn" title="Note Card (with Scribble HTR)" class="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 shrink-0"><i data-lucide="sticky-note" class="w-4 h-4"></i></button>
+          <button id="add-note-btn" title="Note Card" class="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 shrink-0"><i data-lucide="sticky-note" class="w-4 h-4"></i></button>
+          <button id="add-a4-btn" title="A4 note page" class="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 shrink-0"><i data-lucide="notebook-text" class="w-4 h-4"></i></button>
           <button id="add-asset-btn" title="Add Asset" class="w-9 h-9 flex items-center justify-center hover:bg-slate-100 shrink-0"><i data-lucide="paperclip" class="w-4 h-4"></i></button>
           <button id="solids-btn" title="3D Solids" class="w-9 h-9 flex items-center justify-center text-blue-600 hover:bg-blue-50 shrink-0"><i data-lucide="box" class="w-4 h-4"></i></button>
           <button id="pdb-btn" title="PDB 3D Viewer" class="w-9 h-9 flex items-center justify-center text-teal-600 hover:bg-teal-50 shrink-0"><i data-lucide="dna" class="w-4 h-4"></i></button>
@@ -1359,6 +1531,7 @@
   <!-- Toast Notification -->
   <div id="toast"></div>
 
+  <script id="sb-capture">window.__sbShell = document.documentElement.outerHTML.replace(/<\/body><\/html>$/, '');</script>
   <script>
 /* brushlib-wasm (libmypaint port, ISC) - github.com/eliot-akira/brushlib-wasm */
 (function () {
@@ -1851,10 +2024,10 @@ function rgb2hsv() {
       const state = {
         tool: 'pen',
         brushType: 'ballpoint',
-        brushOpacity: 1.0,
-        brushSmooth: 0.5,
+        brushOpacity: 1,
+        brushSmooth: 0.35,
         color: '#1e293b',
-        size: 3,
+        size: 4,
         eraserShape: 'round',
         highlightOpacity: 0.38,
         ngonSides: 5,
@@ -1890,6 +2063,15 @@ function rgb2hsv() {
         pan: null,
         spaceHeld: false
       };
+      // Keep the last-used brush preset and brush controls across tool switches and reloads.
+      try {
+        const savedBrush = JSON.parse(localStorage.getItem('scienceboard-brush-settings-v2') || '{}');
+        if (['ballpoint','fountain','marker','dashed','dotted','spray','freehand','mypaint'].includes(savedBrush.type)) state.brushType = savedBrush.type;
+        if (Number.isFinite(savedBrush.size)) state.size = Math.max(1, Math.min(48, savedBrush.size));
+        if (Number.isFinite(savedBrush.opacity)) state.brushOpacity = Math.max(.1, Math.min(1, savedBrush.opacity));
+        if (Number.isFinite(savedBrush.smooth)) state.brushSmooth = Math.max(0, Math.min(1, savedBrush.smooth));
+        if (Number.isFinite(savedBrush.mpBrush)) state.savedMpBrush = savedBrush.mpBrush;
+      } catch {}
 
       const activeSlide = () => state.slides.find(s => s.id === state.activeSlideId);
       const activeSlideIndex = () => state.slides.findIndex(s => s.id === state.activeSlideId);
@@ -1967,10 +2149,21 @@ function rgb2hsv() {
       function addSlide() {
         syncActiveSlideToDeck();
         const s = createEmptySlide();
-        state.slides.push(s);
+        const insertAt = Math.max(0, activeSlideIndex()) + 1;
+        state.slides.splice(insertAt, 0, s);
         loadSlideIntoView(s);
         save();
-        toast(`Created ${s.name}`);
+        toast(`Created ${s.name} after the current slide`);
+      }
+
+      function moveSlide(from, to) {
+        if (from < 0 || to < 0 || from >= state.slides.length || to >= state.slides.length || from === to) return;
+        syncActiveSlideToDeck();
+        const [moved] = state.slides.splice(from, 1);
+        state.slides.splice(to, 0, moved);
+        renderSlidesUI();
+        renderOverviewGrid();
+        save();
       }
       function deleteAllSlides() {
         showConfirm('Delete All Slides?', 'This will clear every slide and reset to a single empty slide.', 'Delete All', () => {
@@ -1985,6 +2178,8 @@ function rgb2hsv() {
 
       /* -------------------- IndexedDB Autosave -------------------- */
       let db, ready = false, saveTimer;
+      const embedded = (() => { const n = document.getElementById('sb-deck'); try { return n ? JSON.parse(n.textContent) : null; } catch { return null; } })();
+      const DB_KEY = embedded ? 'html:' + embedded.exportId : 'current';
       const openDB = () => new Promise((res, rej) => {
         const r = indexedDB.open('science-whiteboard', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('board');
@@ -2010,7 +2205,7 @@ function rgb2hsv() {
               widgets: (s.widgets || []).map(({ el, ...rest }) => rest)
             }))
           };
-          db.transaction('board', 'readwrite').objectStore('board').put(payload, 'current');
+          db.transaction('board', 'readwrite').objectStore('board').put(payload, DB_KEY);
         } catch {}
       }
       const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 450); };
@@ -2051,12 +2246,23 @@ function rgb2hsv() {
           const isCur = s.id === state.activeSlideId;
           const card = document.createElement('div');
           card.className = `rounded-2xl border p-3 cursor-pointer transition-all ${isCur ? 'border-violet-500 bg-violet-50/70' : 'border-slate-200 bg-white hover:bg-slate-50'}`;
-          card.innerHTML = `<div class="flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="text-xs font-bold px-2 py-0.5 rounded-md ${isCur ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${i+1}</span><span class="text-sm font-semibold truncate">${esc(s.name)}</span></div><div class="mt-1 text-xs text-slate-500">${(isCur ? state.shapes.length : (s.shapes?.length||0))} strokes · ${(isCur ? state.widgets.length : (s.widgets?.length||0))} items</div></div><button data-del="1" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>`;
+          card.draggable = true;
+          card.dataset.slideIndex = i;
+          card.innerHTML = `<div class="flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="text-xs font-bold px-2 py-0.5 rounded-md ${isCur ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${i+1}</span><span class="text-sm font-semibold truncate">${esc(s.name)}</span></div><div class="mt-1 text-xs text-slate-500">${(isCur ? state.shapes.length : (s.shapes?.length||0))} strokes · ${(isCur ? state.widgets.length : (s.widgets?.length||0))} items</div></div><div class="flex items-center gap-1"><button data-up="1" aria-label="Move slide up" title="Move up" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100" ${i===0?'disabled':''}><i data-lucide="chevron-up" class="w-4 h-4"></i></button><button data-down="1" aria-label="Move slide down" title="Move down" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100" ${i===state.slides.length-1?'disabled':''}><i data-lucide="chevron-down" class="w-4 h-4"></i></button><button data-del="1" aria-label="Delete slide" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>`;
+          card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; card.classList.add('opacity-50'); });
+          card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
+          card.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+          card.addEventListener('drop', e => { e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain')); moveSlide(from, i); });
           card.onclick = e => {
+            if (e.target.closest('[data-up]')) { e.stopPropagation(); moveSlide(i, i-1); return; }
+            if (e.target.closest('[data-down]')) { e.stopPropagation(); moveSlide(i, i+1); return; }
             if (e.target.closest('[data-del]')) {
+              e.stopPropagation();
               if (state.slides.length <= 1) return toast('Cannot delete last slide.');
+              const wasActive = s.id === state.activeSlideId;
               state.slides.splice(i, 1);
-              loadSlideIntoView(state.slides[Math.min(i, state.slides.length - 1)]);
+              if (wasActive) loadSlideIntoView(state.slides[Math.min(i, state.slides.length - 1)]);
+              else renderSlidesUI();
               save(); return;
             }
             switchSlide(s.id); toggleSlidesDrawer(false);
@@ -2324,7 +2530,7 @@ function rgb2hsv() {
           { id: uid(), fromId: n2.id, fromPort: 'right', toId: n3.id, toPort: 'left' },
           { id: uid(), fromId: n2.id, fromPort: 'bottom', toId: n4.id, toPort: 'top' }
         );
-        setTool('select'); renderNodeLinks(); refreshIcons(); save(); toast('Sample node workflow loaded!');
+        setTool('lasso'); renderNodeLinks(); refreshIcons(); save(); toast('Sample node workflow loaded!');
       }
       $('load-sample-node-btn').onclick = loadSampleNodeWorkflow;
       $('quick-sample-node-btn').onclick = loadSampleNodeWorkflow;
@@ -2353,6 +2559,38 @@ function rgb2hsv() {
         if (g.points) return { points: g.points.map(p => ({ ...p, ...map(p) })) };
         const c = map({ x: (g.x1+g.x2)/2, y: (g.y1+g.y2)/2 }), hw = (g.x2-g.x1)/2*k, hh = (g.y2-g.y1)/2*k;
         return { x1: c.x-hw, y1: c.y-hh, x2: c.x+hw, y2: c.y+hh, rot: g.rot + a };
+      }
+      // Strokes whose centre is on an A4 page move, resize and rotate with it
+      function pageFrame(w) {
+          const box = w.el.querySelector('.a4-page > div'); let x = 0, y = 0;
+          for (let n = box; n && n !== w.el; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+          const k = Math.min(box.offsetWidth/210, box.offsetHeight/297), a = (w.rot||0)*Math.PI/180;
+          const mid = { x: w.x + w.w/2, y: w.y + w.h/2 };
+          const c = rotatePoint({ x: mid.x + x + box.offsetWidth/2 - w.w/2, y: mid.y + y + box.offsetHeight/2 - w.h/2 }, mid, a);
+          return { c, k, a };
+      }
+      const onPage = (s, f) => {
+        const b = bounds([s]), p = rotatePoint({ x: (b.x1+b.x2)/2, y: (b.y1+b.y2)/2 }, f.c, -f.a);
+        return Math.abs(p.x-f.c.x) <= 105*f.k && Math.abs(p.y-f.c.y) <= 148.5*f.k;
+      };
+      function inkFollow(w) {
+        if (w.type !== 'a4') return null;
+        const frame = () => pageFrame(w), from = frame();
+        const ink = state.shapes.filter(s => onPage(s, from)), before = new Map(ink.map(s => [s.id, { ...geometry(s), size: s.size }]));
+        let after = before;
+        return {
+          move() {
+            const to = frame(), k = to.k/from.k, dx = to.c.x-from.c.x, dy = to.c.y-from.c.y;
+            after = new Map(ink.map(s => {
+              const g = transformed(before.get(s.id), from.c, k, to.a-from.a);
+              moveShape(g, dx, dy); g.size = before.get(s.id).size * k;
+              return [s.id, g];
+            }));
+            applyGeometry(after); renderBoard();
+          },
+          undo: () => { applyGeometry(before); renderBoard(); },
+          redo: () => { applyGeometry(after); renderBoard(); }
+        };
       }
       const applyGeometry = map => state.shapes.forEach(s => map.has(s.id) && Object.assign(s, structuredClone(map.get(s.id))));
       function selectionHandles(b) {
@@ -2466,35 +2704,45 @@ function rgb2hsv() {
         if (i === 21) return; // eraser preset
         mpSelect.add(new Option((b.name || b.comment || `Brush ${i + 1}`).replace(/_/g, ' '), i, i === 18, i === 18));
       });
+      try { const saved = JSON.parse(localStorage.getItem('scienceboard-brush-settings-v2') || '{}'); if (Number.isFinite(saved.mpBrush) && [...mpSelect.options].some(o => +o.value === saved.mpBrush)) mpSelect.value = String(saved.mpBrush); } catch {}
+      mpSelect.onchange = saveBrushSettings;
       // Visual picker: every preset paints a sample stroke in the current colour and size.
       function openBrushPreview() {
         if (!painter) return toast('Brushes are still loading.');
+        const night = document.body.classList.contains('night');
         const veil = document.createElement('div');
-        veil.style.cssText = 'position:fixed;inset:0;z-index:400;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:12px';
-        veil.innerHTML = '<div style="background:#f8f3ee;color:#0f172a;border-radius:16px;width:min(720px,100%);max-height:100%;overflow:auto;padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Choose a brush</b><button data-x style="padding:4px 12px">Close</button></div><div data-grid style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px"></div></div>';
+        veil.className = 'brush-browser-overlay';
+        veil.style.cssText = 'position:fixed;inset:0;z-index:400;background:rgba(2,6,23,.72);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:12px';
+        veil.innerHTML = `<section class="brush-browser ${night?'night':''}">
+          <header><div><div class="brush-browser-title">Brush Library</div><div class="brush-browser-sub">Preview and choose a Brushlib preset</div></div><button data-x aria-label="Close">×</button></header>
+          <div class="brush-browser-toolbar"><span>${mpSelect.options.length} presets</span><span>Current: <b data-current></b></span></div>
+          <div data-grid class="brush-browser-grid"></div></section>`;
         document.body.append(veil);
         const grid = veil.querySelector('[data-grid]');
+        veil.querySelector('[data-current]').textContent = mpSelect.selectedOptions[0]?.text || 'Default';
         veil.onpointerdown = e => e.stopPropagation();
         veil.onclick = e => { e.stopPropagation(); if (e.target === veil || e.target.closest('[data-x]')) veil.remove(); };
         const queue = [...mpSelect.options].map(o => {
           const card = document.createElement('button');
-          card.style.cssText = 'background:#fff;border-radius:10px;padding:6px;text-align:left;border:2px solid ' + (o.value === mpSelect.value ? '#7c3aed' : '#e2e8f0');
-          card.innerHTML = '<canvas width="480" height="120" style="width:100%;display:block"></canvas><span style="font-size:12px"></span>';
-          card.querySelector('span').textContent = o.text;
-          card.onclick = () => { mpSelect.value = o.value; veil.remove(); $('brush-grid').querySelector('[data-brush="mypaint"]').click(); toast(o.text + ' selected'); };
+          card.className = 'brush-browser-card' + (o.value === mpSelect.value ? ' selected' : '');
+          card.innerHTML = '<canvas width="480" height="116"></canvas><span class="brush-browser-card-name"></span><span class="brush-browser-card-meta">Brushlib preset</span>';
+          card.querySelector('.brush-browser-card-name').textContent = o.text;
+          card.onclick = () => { mpSelect.value = o.value; saveBrushSettings(); veil.remove(); $('brush-grid').querySelector('[data-brush="mypaint"]').click(); };
           grid.append(card);
           return [card.querySelector('canvas'), +o.value];
         });
-        const next = () => {   // one per tick so the panel stays responsive
+        const next = () => {
           if (!veil.isConnected || !queue.length) return;
           const [cv, i] = queue.shift();
-          const points = Array.from({ length: 30 }, (_, n) => ({ x: n * 7, y: Math.sin(n / 29 * Math.PI * 2) * 16, pr: 0.25 + 0.75 * Math.sin((n + 1) / 31 * Math.PI) }));
+          const points = Array.from({ length: 36 }, (_, n) => ({ x: n * 6, y: Math.sin(n / 35 * Math.PI * 2) * 18, pr: 0.2 + 0.8 * Math.sin((n + 1) / 37 * Math.PI) }));
           try {
-            const r = renderMyPaint({ points, size: Math.min(state.size, 24 / Math.exp(window.brushlib.brushes[i].settings.radius_logarithmic?.base_value ?? 1)), color: state.color }, window.brushlib.brushes[i]);
-            // same crop for every card so brush sizes stay comparable
-            cv.getContext('2d').drawImage(r.c, (r.x + 18) * 2, (r.y + 30) * 2, r.bw * 2, r.bh * 2);
+            const brush = window.brushlib.brushes[i];
+            const r = renderMyPaint({ points, size: Math.min(20, 22 / Math.exp(brush.settings.radius_logarithmic?.base_value ?? 1)), color: night ? '#e2e8f0' : '#334155' }, brush);
+            const ctx = cv.getContext('2d');
+            ctx.clearRect(0,0,cv.width,cv.height);
+            ctx.drawImage(r.c, (r.x + 18) * 2, (r.y + 30) * 2, r.bw * 2, r.bh * 2);
           } catch (err) { console.error(err); }
-          setTimeout(next);
+          setTimeout(next, 0);
         };
         next();
       }
@@ -2602,6 +2850,22 @@ function rgb2hsv() {
       }
 
       /* -------------------- Contextual Selection Bar -------------------- */
+      const anchors = s => s.points || corners(s);
+      const selKey = sel => sel.map(s => s.id).sort().join();
+      function lassoOutline(sel) {
+        const l = state.lasso;
+        if (!l || !sel.length || l.key !== selKey(sel)) return null;
+        const pts = anchors(sel.find(s => s.id === l.id)), A = pts[0], B = pts[l.j];
+        const ux = l.B.x-l.A.x, uy = l.B.y-l.A.y, k = Math.hypot(ux, uy) ? Math.hypot(B.x-A.x, B.y-A.y)/Math.hypot(ux, uy) : 1;
+        const a = Math.hypot(ux, uy) ? Math.atan2(B.y-A.y, B.x-A.x) - Math.atan2(uy, ux) : 0;
+        return l.poly.map(p => rotatePoint({ x: A.x+(p.x-l.A.x)*k, y: A.y+(p.y-l.A.y)*k }, A, a));
+      }
+      function keepLasso(poly) {
+        const sel = getSelectedShapes(); if (!sel.length) return state.lasso = null;
+        const pts = anchors(sel[0]), far = i => Math.hypot(pts[i].x-pts[0].x, pts[i].y-pts[0].y);
+        const j = pts.reduce((m, _, i) => far(i) > far(m) ? i : m, 0);
+        state.lasso = { key: selKey(sel), id: sel[0].id, j, poly, A: { ...pts[0] }, B: { ...pts[j] } };
+      }
       function getSelectedShapes() { return state.shapes.filter(s => state.selectedIds.has(s.id)); }
       function updateSelectionBar() {
         const bar = $('selection-action-bar');
@@ -2748,7 +3012,9 @@ function rgb2hsv() {
           bCtx.strokeStyle = '#7c3aed';
           bCtx.lineWidth = 1.8 / state.camera.zoom;
           bCtx.setLineDash([5 / state.camera.zoom, 4 / state.camera.zoom]);
-          bCtx.strokeRect(b.x1 - 8, b.y1 - 8, (b.x2 - b.x1) + 16, (b.y2 - b.y1) + 16);
+          const outline = lassoOutline(sel);
+          if (outline) { bCtx.beginPath(); outline.forEach((p, i) => i ? bCtx.lineTo(p.x, p.y) : bCtx.moveTo(p.x, p.y)); bCtx.closePath(); bCtx.stroke(); }
+          else bCtx.strokeRect(b.x1 - 8, b.y1 - 8, (b.x2 - b.x1) + 16, (b.y2 - b.y1) + 16);
           const z = state.camera.zoom, hs = selectionHandles(b);
           bCtx.setLineDash([]); bCtx.fillStyle = '#fff';
           bCtx.beginPath(); bCtx.moveTo(hs[4].x, b.y2 + 8); bCtx.lineTo(hs[4].x, hs[4].y); bCtx.stroke();
@@ -2794,7 +3060,9 @@ function rgb2hsv() {
       function applyCamera() {
         const { x, y, zoom } = state.camera;
         domLayer.style.transform = `translate(${x}px,${y}px) scale(${zoom})`;
-        const dotSize = getAdaptiveStep(24, zoom, 18) * zoom;
+        const bg = state.boardBg, dotSize = getAdaptiveStep(bg === 'ruled' ? 32 : 24, zoom, 18) * zoom;
+        const line = dir => `linear-gradient(${dir}, rgba(100,140,200,.32) 1px, transparent 1px)`;
+        viewport.style.backgroundImage = bg === 'ruled' ? line('to bottom') : bg === 'grid' ? `${line('to bottom')}, ${line('to right')}` : '';
         viewport.style.backgroundSize = `${dotSize}px ${dotSize}px`;
         viewport.style.backgroundPosition = `${x}px ${y}px`;
         $('zoom-label').textContent = formatZoomLabel(zoom);
@@ -2829,16 +3097,29 @@ function rgb2hsv() {
       togglePopover('settings-btn','board-settings');
       $('close-settings-btn').onclick = () => $('board-settings').classList.add('hidden');
 
+      function saveBrushSettings() {
+        try { localStorage.setItem('scienceboard-brush-settings-v2', JSON.stringify({ type: state.brushType, size: state.size, opacity: state.brushOpacity, smooth: state.brushSmooth, mpBrush: +$('mp-brush').value })); } catch {}
+      }
       document.querySelectorAll('[data-brush]').forEach(btn => {
         btn.onclick = () => {
           state.brushType = btn.dataset.brush;
           document.querySelectorAll('[data-brush]').forEach(b => b.classList.toggle('active', b === btn));
+          $('brush-current-name').textContent = btn.textContent.trim();
           setTool('pen');
-          toast(`Brush: ${btn.textContent}`);
+          saveBrushSettings();
+          toast(`Brush: ${btn.textContent.trim()}`);
         };
       });
-      $('brush-opacity').oninput = e => { state.brushOpacity = (+e.target.value) / 100; $('brush-opacity-label').textContent = e.target.value + '%'; };
-      $('brush-smooth').oninput = e => { state.brushSmooth = (+e.target.value) / 100; $('brush-smooth-label').textContent = e.target.value + '%'; };
+      const restoredBrushBtn = $('brush-grid').querySelector(`[data-brush="${state.brushType}"]`);
+      if (restoredBrushBtn) { document.querySelectorAll('[data-brush]').forEach(b => b.classList.toggle('active', b === restoredBrushBtn)); $('brush-current-name').textContent = restoredBrushBtn.textContent.trim(); }
+      $('mp-brush').hidden = state.brushType !== 'mypaint';
+      $('brush-size-slider').value = state.size; $('brush-size-label').textContent = state.size + ' px';
+      $('size-slider').value = state.size; $('size-label').textContent = state.size + ' px';
+      $('brush-opacity').value = Math.round(state.brushOpacity * 100); $('brush-opacity-label').textContent = Math.round(state.brushOpacity * 100) + '%';
+      $('brush-smooth').value = Math.round(state.brushSmooth * 100); $('brush-smooth-label').textContent = Math.round(state.brushSmooth * 100) + '%';
+      $('brush-opacity').oninput = e => { state.brushOpacity = (+e.target.value) / 100; $('brush-opacity-label').textContent = e.target.value + '%'; saveBrushSettings(); };
+      $('brush-smooth').oninput = e => { state.brushSmooth = (+e.target.value) / 100; $('brush-smooth-label').textContent = e.target.value + '%'; saveBrushSettings(); };
+      $('brush-size-slider').oninput = e => { state.size = +e.target.value; $('brush-size-label').textContent = state.size + ' px'; $('size-slider').value = state.size; $('size-label').textContent = state.size + ' px'; saveBrushSettings(); };
 
       document.querySelectorAll('[data-shape]').forEach(btn => btn.onclick = () => { setTool(btn.dataset.shape); $('shapes-popover').classList.add('hidden'); toast(btn.textContent+' tool'); });
       $('ngon-sides').oninput = e => state.ngonSides = Math.max(3, Math.min(64, +e.target.value || 5));
@@ -2861,10 +3142,10 @@ function rgb2hsv() {
 
       function applyBackground(v) {
         state.boardBg = v;
-        viewport.classList.toggle('plain', v !== 'dotted');
+        viewport.classList.toggle('plain', !['dotted','ruled','grid'].includes(v));
         $('board-bg').value = v;
         try { localStorage.setItem('scienceboard-bg', v); } catch {}
-        renderBoard();
+        applyCamera();
       }
       applyBackground((() => { try { return localStorage.getItem('scienceboard-bg') || 'dotted'; } catch { return 'dotted'; } })());
       $('board-bg').onchange = e => applyBackground(e.target.value);
@@ -2876,15 +3157,17 @@ function rgb2hsv() {
         document.body.classList.toggle('textmode', textOnly);
         document.body.classList.toggle('select-mode', selectOnly);
         activeCanvas.style.pointerEvents = textOnly ? 'none' : 'auto';
-        activeCanvas.style.cursor = (state.spaceHeld || state.tool === 'pan') ? 'grab' : (state.tool === 'select' ? 'default' : 'crosshair');
+        activeCanvas.style.cursor = (state.spaceHeld || state.tool === 'pan') ? 'grab' : (state.tool === 'widget' ? 'default' : 'crosshair');
       }
       function setTool(tool) {
+        setActiveWidget(null);
         state.tool = tool;
         if (tool !== 'select' && tool !== 'lasso') state.selectedIds.clear();
         document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
         $('ink-btn')?.classList.toggle('active', tool === 'pen' || tool === 'highlight');
         $('eraser-group-btn')?.classList.toggle('active', tool === 'eraser' || tool === 'erase-area');
         document.querySelectorAll('[data-brush]').forEach(b => b.classList.toggle('active', tool === 'pen' && b.dataset.brush === state.brushType));
+        document.querySelectorAll('.eraser-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
         syncMode();
         renderBoard();
         updateSelectionBar();
@@ -2902,7 +3185,7 @@ function rgb2hsv() {
       paintPicker(); $('hex').value = state.color;
       document.querySelectorAll('.color-swatch').forEach(s => s.onclick = () => setColor(s.dataset.color));
       $('color-picker').oninput = e => setColor(e.target.value);
-      $('size-slider').oninput = e => { state.size = +e.target.value; $('size-label').textContent = state.size; };
+      $('size-slider').oninput = e => { state.size = +e.target.value; $('size-label').textContent = state.size + ' px'; $('brush-size-slider').value = state.size; $('brush-size-label').textContent = state.size + ' px'; saveBrushSettings(); };
       $('eraser-shape').onchange = e => state.eraserShape = e.target.value;
       $('highlight-opacity').oninput = e => state.highlightOpacity = +e.target.value/100;
 
@@ -2928,11 +3211,52 @@ function rgb2hsv() {
       const widgetButtonAt = e => {
         for (const n of document.elementsFromPoint(e.clientX, e.clientY)) {
           const w = n.closest('.widget');
-          if (w) return n.closest('[data-wact]');
+          if (w) return n.closest('[data-wact], .a4-pick, .a4-ocr');
         }
         return null;
       };
-      let pressed = null;
+      const fingers = new Map(); let two = null, lastTap = 0;
+      window.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'touch' || !viewport.contains(e.target)) return;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (two) { clearTimeout(two.timer); two = null; lastTap = 0; }
+        else if (fingers.size === 2) two = { at: Date.now(), timer: setTimeout(() => { two = null; lastTap = 0; $('redo-btn').click(); toast('Redo'); }, 600) };
+      }, true);
+      window.addEventListener('pointermove', e => {
+        const f = fingers.get(e.pointerId);
+        if (two && f && Math.hypot(e.clientX-f.x, e.clientY-f.y) > 14) { clearTimeout(two.timer); two = null; lastTap = 0; }
+      }, true);
+      const lift = e => {
+        if (!fingers.delete(e.pointerId) || !two) return;
+        clearTimeout(two.timer);
+        const now = Date.now(), tapped = e.type === 'pointerup' && now - two.at < 300; two = null;
+        if (!tapped) lastTap = 0;
+        else if (now - lastTap < 450) { lastTap = 0; $('undo-btn').click(); toast('Undo'); }
+        else lastTap = now;
+      };
+      window.addEventListener('pointerup', lift, true);
+      window.addEventListener('pointercancel', lift, true);
+      let pressed = null, tap = null;
+      // In drawing modes the ink canvas is on top: pass title-bar and handle presses through, and treat a short tap as a widget click
+      window.addEventListener('pointerdown', e => {
+        tap = null;
+        if (e.button || state.spaceHeld || (e.target !== activeCanvas && e.target !== viewport) || fingers.size > 1) return;
+        if (widgetButtonAt(e)) return;
+        const hit = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.closest('.widget'));
+        const w = hit && state.widgets.find(o => o.el === hit.closest('.widget'));
+        if (!w) return setActiveWidget(null);
+        const grip = hit.closest('.resize-handle, .rot-handle, .widget-header')
+          || (state.tool === 'widget' ? w.el.querySelector('.widget-header') : null);
+        if (grip) {
+          e.preventDefault(); e.stopImmediatePropagation(); closePopovers(); setActiveWidget(w);
+          grip.onpointerdown?.(e);
+        } else if (w.type !== 'a4') tap = { id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now(), w };
+      }, true);
+      window.addEventListener('pointerup', e => {
+        const t = tap; tap = null;
+        if (!t || t.id !== e.pointerId || Date.now() - t.at > 300 || Math.hypot(e.clientX-t.x, e.clientY-t.y) > 6) return;
+        state.currentShape = null; renderActive(); renderBoard(); setActiveWidget(t.w);
+      }, true);
       window.addEventListener('pointerdown', e => {
         if (e.button || !viewport.contains(e.target) || e.target.closest('.widget')) return;
         const btn = widgetButtonAt(e);
@@ -2943,7 +3267,7 @@ function rgb2hsv() {
       window.addEventListener('pointerup', e => {
         if (!pressed || pressed.id !== e.pointerId) return;
         const { btn } = pressed; pressed = null;
-        if (widgetButtonAt(e) === btn) btn.click();
+        if (widgetButtonAt(e) === btn) btn.matches('select') ? btn.showPicker?.() : btn.click();
       }, true);
       window.addEventListener('pointercancel', () => pressed = null, true);
 
@@ -2963,14 +3287,18 @@ function rgb2hsv() {
         if (state.tool === 'pan' || state.spaceHeld || e.button === 1) {
           state.pan = { x: e.clientX - state.camera.x, y: e.clientY - state.camera.y }; return;
         }
+        if (state.tool === 'widget') { state.pointer = null; return; }
         const p = toWorld(e);
-        if (state.tool === 'lasso') {
-          state.selectedIds.clear();
+        // With the lasso tool, a press inside the outline or on a handle edits the selection
+        const picked = getSelectedShapes(), outline = lassoOutline(picked), inLasso = !!outline && pointInPolygon(p, outline);
+        const grab = inLasso || (picked.length && selectionHandles(bounds(picked)).some(q => Math.hypot(p.x-q.x, p.y-q.y) <= 18/state.camera.zoom));
+        if (state.tool === 'lasso' && !grab) {
+          state.lasso = null; state.selectedIds.clear();
           state.lassoPoints = [p];
           renderActive(); updateSelectionBar();
           return;
         }
-        if (state.tool === 'select') {
+        if (state.tool === 'select' || state.tool === 'lasso') {
           state.selectedLinkId = null;
           const sel = getSelectedShapes();
           if (sel.length) {
@@ -2981,7 +3309,7 @@ function rgb2hsv() {
               return;
             }
           }
-          const hit = hitTestShape(p);
+          const hit = inLasso ? picked[0] : hitTestShape(p);
           if (hit) {
             if (!state.selectedIds.has(hit.id)) {
               if (!e.shiftKey) state.selectedIds.clear();
@@ -3080,7 +3408,7 @@ function rgb2hsv() {
               if (pointInPolygon(center, poly)) state.selectedIds.add(s.id);
             });
           }
-          renderActive(); renderBoard(); updateSelectionBar();
+          keepLasso(poly); renderActive(); renderBoard(); updateSelectionBar();
           if (state.selectedIds.size) toast(`Selected ${state.selectedIds.size} item(s)`);
           return;
         }
@@ -3191,7 +3519,7 @@ function rgb2hsv() {
 
       $('proof-download').onclick = async () => { toast('GLM-OCR requires WebGPU runtime.'); };
 
-      function lineImage(strokes) {
+      function lineImage(strokes, all = state.shapes) {
         const set = new Set(strokes), b = bounds(strokes), pad = 16;
         const k = Math.min(4, 96 / Math.max(24, b.y2 - b.y1));
         const ink = document.createElement('canvas');
@@ -3199,10 +3527,45 @@ function rgb2hsv() {
         ink.height = Math.max(64, (b.y2 - b.y1) * k + pad * 2);
         const g = ink.getContext('2d');
         g.setTransform(k, 0, 0, k, pad - b.x1 * k, pad - b.y1 * k);
-        for (const s of state.shapes) if (set.has(s) || s.type === 'eraser') drawShape(g, { ...s, color: '#000' });
+        for (const s of all) if (set.has(s) || s.type === 'eraser') drawShape(g, { ...s, color: '#000' });
         g.globalCompositeOperation = 'destination-over';
         g.fillStyle = '#fff'; g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, ink.width, ink.height);
         return ink.toDataURL('image/png');
+      }
+      async function ocrPage(data, redraw, el) {
+        const w = state.widgets.find(o => o.el === el); if (!w) return;
+        if (reading) return toast('Still recognising…');
+        const f = pageFrame(w);
+        // Work on un-rotated copies, so a turned page still reads upright
+        const copy = s => ({ ...s, points: s.points.map(p => ({ ...p, ...rotatePoint(p, f.c, -f.a) })) });
+        const ink = state.shapes.filter(s => s.type === 'pen' && s.points && onPage(s, f));
+        if (!ink.length) return toast('Write on the page with the pen first.');
+        const all = state.shapes.filter(s => s.points && (s.type === 'eraser' || ink.includes(s))).map(s => ({ src: s, c: copy(s) }));
+        const rows = [];
+        all.filter(o => o.src.type === 'pen').map(o => ({ ...o, b: bounds([o.c]) })).sort((a, b) => (a.b.y1+a.b.y2) - (b.b.y1+b.b.y2)).forEach(o => {
+          const row = rows.at(-1), mid = (o.b.y1+o.b.y2)/2;
+          if (row && mid < row.y2 + 2*f.k) { row.items.push(o.c); row.y2 = Math.max(row.y2, o.b.y2); }
+          else rows.push({ items: [o.c], y2: o.b.y2 });
+        });
+        reading = true; toast('Reading page…');
+        try {
+          const reader = await getReader('text', working.text ?? 0, () => {}), found = [];
+          for (const row of rows) {
+            const out = await reader(lineImage(row.items, all.map(o => o.c)), { max_new_tokens: 128 });
+            const t = (Array.isArray(out) ? out[0]?.generated_text : out?.generated_text || '').trim(); if (!t) continue;
+            const b = bounds(row.items), h = Math.max(5, Math.min(10, (b.y2-b.y1)/f.k*.75));
+            found.push({ t, h, x: Math.max(3, Math.min(150, (b.x1-f.c.x)/f.k + 105)), y: (b.y2-f.c.y)/f.k + 148.5 - h*.2 });
+          }
+          if (!found.length) return toast('No text found.');
+          const was = data.lines || [], now = [...was, ...found];
+          const set = (lines, remove) => {
+            data.lines = lines; redraw();
+            state.shapes = remove ? state.shapes.filter(s => !ink.includes(s)) : [...state.shapes.filter(s => !ink.includes(s)), ...ink];
+            renderBoard(); save();
+          };
+          set(now, true); record(() => set(was, false), () => set(now, true));
+        } catch { toast('Load the handwriting model in Settings.'); }
+        finally { reading = false; }
       }
       async function recognise(r, math, explicitStrokes) {
         if (reading) return toast('Still recognising…');
@@ -3227,7 +3590,7 @@ function rgb2hsv() {
           state.selectedIds.clear();
           mount(w);
           record(() => { unmount(w); state.shapes = old; }, () => { state.shapes = old.filter(s => !picked.includes(s)); mount(w); });
-          renderBoard(); updateSelectionBar(); setTool('select'); refreshIcons(); toast('Converted!');
+          renderBoard(); updateSelectionBar(); setTool('lasso'); refreshIcons(); toast('Converted!');
         } catch (err) { toast(err?.message || 'Recognition failed'); }
         finally { reading = false; }
       }
@@ -3277,21 +3640,54 @@ function rgb2hsv() {
             const id = (data.pdbId || '1CRN').trim().toUpperCase();
             comp = data.pdbText ? await stage.loadFile(new Blob([data.pdbText], { type: 'text/plain' }), { ext: data.ext || 'pdb' }) : await stage.loadFile(`https://files.rcsb.org/download/${id}.pdb`, { ext: 'pdb' });
             status.remove(); stage.handleResize(); setRep(data.rep || 'cartoon');
+            stageEl.classList.add('sb-ngl'); stageEl._ngl = stage;
           } catch { status.textContent = 'Failed to load PDB: ' + (data.pdbId || 'file'); }
         })();
         return wrap;
       }
 
+      // Most solids are a (radius, height) profile spun around the vertical axis. Hollow ones include an inner wall and rim.
       function buildSolidMesh(kind) {
         const v = [], f = [];
+        const spin = (profile, seg, a0 = 0, sweep = Math.PI*2) => {
+          const pts = [];
+          profile.slice(1).forEach(([r, y], i) => { const [r0, y0] = profile[i]; for (let t = 0; t < 4; t++) pts.push([r0+(r-r0)*t/4, y0+(y-y0)*t/4]); });
+          pts.push(profile[profile.length-1]);
+          const base = v.length, n = pts.length;
+          for (let j = 0; j <= seg; j++) { const a = a0 + sweep*j/seg; pts.forEach(([r, y]) => v.push([Math.cos(a)*r, y, Math.sin(a)*r])); }
+          for (let j = 0; j < seg; j++) for (let i = 0; i < n-1; i++) { const p = base+j*n+i; f.push([p, p+n, p+n+1, p+1]); }
+        };
+        const arc = (cx, cy, rx, ry, from, to, steps = 10) => Array.from({ length: steps+1 }, (_, i) => { const a = from+(to-from)*i/steps; return [Math.max(0, cx+Math.cos(a)*rx), cy+Math.sin(a)*ry]; });
+        const P = Math.PI, H = P/2;
         const addBox = (sx,sy,sz) => { const hx=sx/2,hy=sy/2,hz=sz/2; v.push([-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]); f.push([0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]); };
-        const addRing = (r,y,seg) => { const s=v.length; for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2; v.push([Math.cos(a)*r,y,Math.sin(a)*r]);} return s; };
-        if (kind==='cube') addBox(1.4,1.4,1.4);
-        else if (kind==='cuboid') addBox(1.8,1.0,1.2);
-        else if (kind==='pyramid'||kind==='hollow-pyramid') { const b=addRing(1,-.7,4),ap=v.length; v.push([0,.9,0]); for(let i=0;i<4;i++)f.push([b+i,b+(i+1)%4,ap]); if(kind==='pyramid')f.push([b,b+3,b+2,b+1]); }
-        else if (kind==='cylinder'||kind==='hollow-cylinder') { const seg=24,b=addRing(.75,-.8,seg),t=addRing(.75,.8,seg); for(let i=0;i<seg;i++)f.push([b+i,b+(i+1)%seg,t+(i+1)%seg,t+i]); }
-        else if (kind==='cone'||kind==='hollow-cone') { const seg=24,b=addRing(.85,-.8,seg),ap=v.length; v.push([0,.9,0]); for(let i=0;i<seg;i++)f.push([b+i,b+(i+1)%seg,ap]); }
-        else addBox(1.2,1.2,1.2);
+        const shapes = {
+          cube: () => addBox(1.4,1.4,1.4),
+          octahedron: () => spin([[0,-1.1],[1.1,0],[0,1.1]], 4),
+          'pentagonal-prism': () => spin([[0,-.8],[.85,-.8],[.85,.8],[0,.8]], 5),
+          icosahedron: () => {
+            const g = (1+Math.sqrt(5))/2, k = 1.1/Math.hypot(1, g);
+            [[-1,g,0],[1,g,0],[-1,-g,0],[1,-g,0],[0,-1,g],[0,1,g],[0,-1,-g],[0,1,-g],[g,0,-1],[g,0,1],[-g,0,-1],[-g,0,1]].forEach(p => v.push(p.map(n => n*k)));
+            f.push([0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]);
+          },
+          cuboid: () => addBox(1.8,1.0,1.2),
+          'hollow-cube': () => spin([[0,-.7],[1,-.7],[1,.7],[.82,.7],[.82,-.52],[0,-.52]], 4, P/4),
+          tetrahedron: () => spin([[0,-.55],[1.1,-.55],[0,1]], 3),
+          pyramid: () => spin([[0,-.7],[1,-.7],[0,.9]], 4),
+          'hollow-pyramid': () => spin([[1.05,-.7],[.45,.55],[.3,.55],[.87,-.7],[1.05,-.7]], 4),
+          prism: () => spin([[0,-.8],[.9,-.8],[.9,.8],[0,.8]], 3),
+          cylinder: () => spin([[0,-.8],[.75,-.8],[.75,.8],[0,.8]], 28),
+          'hollow-cylinder': () => spin([[.75,-.8],[.75,.8],[.52,.8],[.52,-.8],[.75,-.8]], 28),
+          cone: () => spin([[0,-.8],[.85,-.8],[0,.9]], 28),
+          'hollow-cone': () => spin([[.22,-.8],[.95,.8],[.8,.8],[.09,-.8],[.22,-.8]], 28),
+          frustum: () => spin([[0,-.7],[.95,-.7],[.55,.7],[0,.7]], 28),
+          sphere: () => spin(arc(0,0,1,1,-H,H,14), 24),
+          ellipsoid: () => spin(arc(0,0,1.15,.75,-H,H,14), 24),
+          'hollow-sphere': () => spin([...arc(0,0,1,1,-H,0), ...arc(0,0,.82,.82,0,-H), [0,-1]], 24),
+          torus: () => spin(arc(.75,0,.32,.32,0,P*2,14), 28),
+          // cut open by a quarter so the empty tube shows
+          'hollow-torus': () => { spin(arc(.75,0,.36,.36,0,P*2,14), 24, 0, P*1.5); spin(arc(.75,0,.25,.25,0,P*2,14), 24, 0, P*1.5); }
+        };
+        (shapes[kind] || shapes.cube)();
         return { v, f, rgb: SOLID_COLORS[kind] || [124,58,237] };
       }
 
@@ -3301,24 +3697,26 @@ function rgb2hsv() {
           ? data.parts.map(p => ({ mesh: buildSolidMesh(p.kind), ox: p.ox||0, oy: p.oy||0, oz: p.oz||0, scale: p.scale||1 }))
           : [{ mesh: buildSolidMesh(data.kind), ox: 0, oy: 0, oz: 0, scale: 1 }];
         c.className = 'widget-3d-canvas'; c.width = 480; c.height = 380;
-        data.rx ??= 0.42; data.ry ??= 0.62;
+        data.rx ??= -0.5; data.ry ??= 0.62;
         const draw = () => {
           const cy = Math.cos(data.ry), sy = Math.sin(data.ry), cx = Math.cos(data.rx), sx = Math.sin(data.rx);
           ctx.clearRect(0,0,480,380); const allFaces = [];
           for (const part of parts) {
-            const { v, f, rgb } = part.mesh, pts = [], depths = [];
+            const { v, f, rgb } = part.mesh, pts = [], depths = [], eye = [];
             for (const [vx,vy,vz] of v) {
               const x = vx*part.scale+part.ox, y = vy*part.scale+part.oy, z = vz*part.scale+part.oz;
               const x1 = x*cy-z*sy, z1 = x*sy+z*cy, d = y*sx+z1*cx, p = 152*3.4/(3.4+d);
-              pts.push([240+x1*p, 190-(y*cx-z1*sx)*p]); depths.push(d);
+              pts.push([240+x1*p, 190-(y*cx-z1*sx)*p]); depths.push(d); eye.push([x1, y*cx-z1*sx, d]);
             }
-            for (const face of f) if (face.length >= 3) allFaces.push({ pts: face.map(i=>pts[i]), depth: face.reduce((n,i)=>n+depths[i],0)/face.length, rgb });
+            for (const face of f) if (face.length >= 3) allFaces.push({ pts: face.map(i=>pts[i]), depth: face.reduce((n,i)=>n+depths[i],0)/face.length, rgb, n: [face[0], face[1], face[2], face[3]].map(i => eye[i ?? face[0]]) });
           }
-          allFaces.sort((a,b)=>a.depth-b.depth).forEach(item => {
+          allFaces.sort((a,b)=>b.depth-a.depth).forEach(item => {
             ctx.beginPath(); ctx.moveTo(...item.pts[0]); for (let i=1;i<item.pts.length;i++) ctx.lineTo(...item.pts[i]); ctx.closePath();
-            const sh = Math.max(0.45, Math.min(1.22, 0.78+item.depth*0.24));
+            const [p0,p1,p2,p3] = item.n, u = p2.map((n,i) => n-p0[i]), w = p3.map((n,i) => n-p1[i]);
+            const nor = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]];
+            const sh = 0.55 + 0.6 * Math.abs(-0.35*nor[0] + 0.55*nor[1] - 0.76*nor[2]) / (Math.hypot(...nor) || 1);
             ctx.fillStyle = `rgb(${Math.min(255,Math.round(item.rgb[0]*sh))},${Math.min(255,Math.round(item.rgb[1]*sh))},${Math.min(255,Math.round(item.rgb[2]*sh))})`;
-            ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 0.8; ctx.stroke();
+            ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.8; ctx.stroke();
           });
         };
         let last;
@@ -3365,7 +3763,38 @@ function rgb2hsv() {
         });
       }
 
+      // A4 page drawn in millimetres (210 x 297), so spacing stays true at any widget size
+      const A4_STYLES = { ruled: 'Ruled', grid: 'Squared', dots: 'Dotted', cornell: 'Cornell', blank: 'Blank' };
+      function a4Svg(style, lines = []) {
+        const path = (d, cls = 'a4-line') => `<path class="${cls}" d="${d}"/>`;
+        const rows = (from, to, step, fn) => { let o = ''; for (let v = from; v <= to; v += step) o += fn(v); return o; };
+        let art = '';
+        if (style === 'ruled') art = path(rows(32, 281, 8, y => `M0 ${y}H210`)) + path('M32 0V297', 'a4-margin');
+        if (style === 'grid') art = path(rows(5, 205, 5, x => `M${x} 0V297`) + rows(6, 291, 5, y => `M0 ${y}H210`));
+        if (style === 'dots') art = rows(6, 291, 5, y => rows(5, 205, 5, x => `<circle class="a4-dot" cx="${x}" cy="${y}" r=".35"/>`));
+        if (style === 'cornell') art = path(rows(36, 228, 8, y => `M64 ${y}H200`)) + path('M10 28H200M60 28V236M10 236H200', 'a4-margin')
+          + '<g class="a4-label"><text x="12" y="35">Cues</text><text x="12" y="243">Summary</text><text x="12" y="20">Topic</text></g>';
+        const esc = v => v.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        const text = lines.map(l => { const room = 205 - l.x, long = l.t.length * l.h * .5 > room;
+          return `<text class="a4-text" x="${l.x}" y="${l.y}" font-size="${l.h}"${long ? ` textLength="${room}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(l.t)}</text>`; }).join('');
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297"><rect class="a4-paper" width="210" height="297"/>${art}${text}</svg>`;
+      }
+
       function makeContent(type, data) {
+        if (type === 'a4') {
+          const box = document.createElement('div'); box.className = 'a4-page';
+          const page = document.createElement('div'); page.innerHTML = a4Svg(data.style, data.lines);
+          const pick = document.createElement('select'); pick.className = 'widget-actions a4-pick'; pick.title = 'Page layout';
+          pick.innerHTML = Object.entries(A4_STYLES).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+          pick.value = data.style || 'ruled';
+          pick.onpointerdown = e => e.stopPropagation();
+          pick.onchange = () => { data.style = pick.value; page.innerHTML = a4Svg(data.style, data.lines); save(); };
+          const ocr = document.createElement('button'); ocr.className = 'widget-actions a4-ocr'; ocr.textContent = 'OCR';
+          ocr.title = 'Convert handwriting on this page to text';
+          ocr.onclick = () => ocrPage(data, () => page.innerHTML = a4Svg(data.style, data.lines), box.closest('.widget'));
+          box.append(page, pick, ocr);
+          return box;
+        }
         if (type === 'latex') {
           const box = document.createElement('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:8px;height:100%';
           const view = document.createElement('div'); view.dataset.renderedText = 'true';
@@ -3375,73 +3804,14 @@ function rgb2hsv() {
         }
         if (type === 'note') {
           const box = document.createElement('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:6px;height:100%;min-height:0';
-          const bar = document.createElement('div'); bar.className = 'note-scribble-bar flex items-center justify-between gap-1 shrink-0';
-          const modeBtn = document.createElement('button'); modeBtn.type = 'button';
-          modeBtn.className = 'px-2 py-0.5 rounded-md bg-violet-100 hover:bg-violet-200 text-[10px] font-bold text-violet-800';
-          const clrBtn = document.createElement('button'); clrBtn.type = 'button'; clrBtn.textContent = 'Clear Ink';
-          clrBtn.className = 'px-2 py-0.5 rounded-md bg-slate-200 hover:bg-slate-300 text-[10px] font-semibold text-slate-800';
-          const statusEl = document.createElement('span'); statusEl.className = 'text-[10px] opacity-75 truncate';
-          bar.append(modeBtn, statusEl, clrBtn);
-
-          const scribbleCanvas = document.createElement('canvas');
-          scribbleCanvas.width = 400; scribbleCanvas.height = 180;
-          scribbleCanvas.style.cssText = 'width:100%;flex:1;min-height:90px;background:rgba(255,255,255,0.85);border:1px dashed #94a3b8;border-radius:8px;touch-action:none;cursor:crosshair;';
-          const sCtx = scribbleCanvas.getContext('2d');
-          sCtx.lineWidth = 3; sCtx.lineCap = 'round'; sCtx.lineJoin = 'round'; sCtx.strokeStyle = '#0f172a';
-          let drawing = false, autoHtrTimer = null;
-
-          const runAutoHTR = async () => {
-            try {
-              statusEl.textContent = 'Recognizing…';
-              const reader = await getReader('text', working.text ?? 0, () => {});
-              const out = await reader(scribbleCanvas.toDataURL('image/png'), { max_new_tokens: 64 });
-              const txt = (Array.isArray(out) ? out[0]?.generated_text : out?.generated_text || '').trim();
-              if (txt) {
-                data.text = (data.text ? data.text + ' ' : '') + txt;
-                t.value = data.text; renderNote(view, data.text); save();
-                sCtx.clearRect(0, 0, scribbleCanvas.width, scribbleCanvas.height);
-                statusEl.textContent = 'Converted!';
-              } else statusEl.textContent = 'No text found';
-            } catch {
-              statusEl.textContent = 'Load HTR in Settings';
-            }
-          };
-
-          scribbleCanvas.onpointerdown = e => {
-            e.stopPropagation(); clearTimeout(autoHtrTimer);
-            drawing = true; const r = scribbleCanvas.getBoundingClientRect();
-            sCtx.beginPath(); sCtx.moveTo((e.clientX - r.left) * (scribbleCanvas.width / r.width), (e.clientY - r.top) * (scribbleCanvas.height / r.height));
-            scribbleCanvas.setPointerCapture(e.pointerId);
-          };
-          scribbleCanvas.onpointermove = e => {
-            if (!drawing) return; const r = scribbleCanvas.getBoundingClientRect();
-            sCtx.lineTo((e.clientX - r.left) * (scribbleCanvas.width / r.width), (e.clientY - r.top) * (scribbleCanvas.height / r.height));
-            sCtx.stroke();
-          };
-          scribbleCanvas.onpointerup = scribbleCanvas.onpointercancel = () => {
-            if (!drawing) return; drawing = false;
-            statusEl.textContent = 'Auto-HTR…';
-            clearTimeout(autoHtrTimer); autoHtrTimer = setTimeout(runAutoHTR, 1200);
-          };
-          clrBtn.onclick = () => { sCtx.clearRect(0, 0, scribbleCanvas.width, scribbleCanvas.height); statusEl.textContent = ''; };
-
           const view = document.createElement('div'); view.dataset.renderedText = 'true';
           view.style.cssText = 'flex:1;min-height:0;overflow:auto;white-space:pre-wrap;font-size:14px;';
-          const t = document.createElement('textarea'); t.value = data.text || ''; t.placeholder = 'Write or scribble notes…';
+          const t = document.createElement('textarea'); t.value = data.text || ''; t.placeholder = 'Write notes…';
           t.style.cssText = 'flex:1;min-height:48px;font-family:monospace;font-size:12px;border-top:1px solid rgba(100,116,139,0.25);';
           t.oninput = () => { data.text = t.value; renderNote(view, data.text); save(); };
 
-          const syncScribbleMode = () => {
-            const on = !!data.scribble;
-            scribbleCanvas.style.display = on ? 'block' : 'none';
-            clrBtn.style.display = on ? 'inline-block' : 'none';
-            view.style.display = on ? 'none' : 'block';
-            modeBtn.textContent = on ? 'Type Mode' : 'Scribble HTR';
-          };
-          modeBtn.onclick = () => { data.scribble = !data.scribble; syncScribbleMode(); save(); };
-          syncScribbleMode();
           renderNote(view, data.text || '');
-          box.append(bar, scribbleCanvas, view, t);
+          box.append(view, t);
           return box;
         }
         if (type === 'text') {
@@ -3476,14 +3846,20 @@ function rgb2hsv() {
       function mount(w) { domLayer.appendChild(w.el); state.widgets.push(w); renderNodeLinks(); save(); }
       function unmount(w) { measure(w); w.el.remove(); state.widgets = state.widgets.filter(o => o !== w); state.links = (state.links || []).filter(l => l.fromId !== w.id && l.toId !== w.id); renderNodeLinks(); save(); }
 
+      // Active widget shows its handles. Other than A4 pages (which stay under the ink), it is raised so its content works.
+      function setActiveWidget(w) {
+        document.querySelectorAll('.widget.widget-active').forEach(n => n.classList.remove('widget-active'));
+        w?.el.classList.add('widget-active');
+        document.body.classList.toggle('widget-mode', !!w && w.type !== 'a4' && state.tool !== 'widget');
+      }
+
       function buildWidget(spec) {
         const w = { ...spec };
         const el = w.el = document.createElement('div');
         el.className = 'widget' + (w.type === 'note' ? ' widget-sticky' : '');
         Object.assign(el.style, { left: w.x+'px', top: w.y+'px', width: w.w+'px', height: w.h+'px' });
         el.addEventListener('pointerdown', () => {
-          document.querySelectorAll('.widget.widget-active').forEach(node => node.classList.remove('widget-active'));
-          el.classList.add('widget-active');
+          setActiveWidget(w);
         }, true);
         if (w.locked) el.classList.add('locked');
         const turn = deg => { w.rot = deg; el.style.transform = deg ? `rotate(${deg}deg)` : ''; };
@@ -3526,12 +3902,12 @@ function rgb2hsv() {
         let drag;
         head.onpointerdown = e => {
           if (w.locked || el.classList.contains('widget-fullscreen') || e.target.closest('button') || e.button) return;
-          e.stopPropagation(); drag = { sx: e.clientX, sy: e.clientY, x: w.x, y: w.y }; head.setPointerCapture(e.pointerId);
+          e.stopPropagation(); drag = { sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, ink: inkFollow(w) }; head.setPointerCapture(e.pointerId);
         };
-        head.onpointermove = e => { if (!drag) return; place({ x: drag.x+(e.clientX-drag.sx)/state.camera.zoom, y: drag.y+(e.clientY-drag.sy)/state.camera.zoom }); };
+        head.onpointermove = e => { if (!drag) return; place({ x: drag.x+(e.clientX-drag.sx)/state.camera.zoom, y: drag.y+(e.clientY-drag.sy)/state.camera.zoom }); drag.ink?.move(); };
         head.onpointerup = head.onpointercancel = () => {
-          if (!drag) return; const a = { x: drag.x, y: drag.y }, b = { x: w.x, y: w.y }; drag = null;
-          if (a.x !== b.x || a.y !== b.y) record(() => place(a), () => place(b));
+          if (!drag) return; const a = { x: drag.x, y: drag.y }, b = { x: w.x, y: w.y }, ink = drag.ink; drag = null;
+          if (a.x !== b.x || a.y !== b.y) record(() => { place(a); ink?.undo(); }, () => { place(b); ink?.redo(); });
         };
 
         el.querySelectorAll('.resize-handle').forEach(grip => {
@@ -3539,7 +3915,7 @@ function rgb2hsv() {
           grip.onpointerdown = e => {
             if (w.locked || el.classList.contains('widget-fullscreen')) return;
             e.stopPropagation(); e.preventDefault();
-            rsz = { dir: grip.dataset.dir, sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, w: el.offsetWidth, h: el.offsetHeight };
+            rsz = { dir: grip.dataset.dir, sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, w: el.offsetWidth, h: el.offsetHeight, ink: inkFollow(w) };
             grip.setPointerCapture(e.pointerId);
           };
           grip.onpointermove = e => {
@@ -3557,9 +3933,19 @@ function rgb2hsv() {
             w.y = rsz.y + rsz.h/2 + ox*sin + oy*cos - nh/2;
             w.w = Math.round(nw); w.h = Math.round(nh);
             Object.assign(el.style, { left: w.x+'px', top: w.y+'px', width: w.w+'px', height: w.h+'px' });
-            renderNodeLinks(); save();
+            renderNodeLinks(); rsz.ink?.move(); save();
           };
-          grip.onpointerup = grip.onpointercancel = () => rsz = null;
+          grip.onpointerup = grip.onpointercancel = () => {
+            if (!rsz) return;
+            const a = { x: rsz.x, y: rsz.y, w: rsz.w, h: rsz.h }, b = { x: w.x, y: w.y, w: w.w, h: w.h }, ink = rsz.ink; rsz = null;
+            const size = g => { Object.assign(w, g); Object.assign(el.style, { left: g.x+'px', top: g.y+'px', width: g.w+'px', height: g.h+'px' }); renderNodeLinks(); save(); };
+            if (a.w !== b.w || a.h !== b.h) record(() => { size(a); ink?.undo(); }, () => { size(b); ink?.redo(); });
+          };
+        });
+
+        // Corners resize; the four edges move the widget, like the title bar
+        el.querySelectorAll('.resize-handle').forEach(grip => {
+          if (grip.dataset.dir.length === 1) grip.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); head.onpointerdown(e); };
         });
 
         const knob = el.querySelector('.rot-handle'), spin = deg => { turn(deg); renderNodeLinks(); save(); };
@@ -3568,20 +3954,20 @@ function rgb2hsv() {
           if (w.locked || e.button) return;
           e.stopPropagation(); e.preventDefault();
           const r = el.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
-          rotating = { cx, cy, from: w.rot || 0, start: Math.atan2(e.clientY-cy, e.clientX-cx) };
+          rotating = { cx, cy, from: w.rot || 0, ink: inkFollow(w), start: Math.atan2(e.clientY-cy, e.clientX-cx) };
           knob.setPointerCapture(e.pointerId);
         };
         knob.onpointermove = e => {
           if (!rotating) return;
           let deg = rotating.from + (Math.atan2(e.clientY-rotating.cy, e.clientX-rotating.cx) - rotating.start)*180/Math.PI;
           if (state.snapEnabled) deg = Math.round(deg/15)*15;
-          spin(((Math.round(deg) % 360) + 360) % 360);
+          spin(((Math.round(deg) % 360) + 360) % 360); rotating.ink?.move();
         };
         knob.onpointerup = knob.onpointercancel = () => {
-          if (!rotating) return; const from = rotating.from, to = w.rot || 0; rotating = null;
-          if (from !== to) record(() => spin(from), () => spin(to));
+          if (!rotating) return; const from = rotating.from, to = w.rot || 0, ink = rotating.ink; rotating = null;
+          if (from !== to) record(() => { spin(from); ink?.undo(); }, () => { spin(to); ink?.redo(); });
         };
-        knob.ondblclick = () => { const from = w.rot || 0; if (!from || w.locked) return; spin(0); record(() => spin(from), () => spin(0)); };
+        knob.ondblclick = () => { const from = w.rot || 0; if (!from || w.locked) return; const ink = inkFollow(w); spin(0); ink?.move(); record(() => { spin(from); ink?.undo(); }, () => { spin(0); ink?.redo(); }); };
         return w;
       }
 
@@ -3593,7 +3979,12 @@ function rgb2hsv() {
       }
 
       /* -------------------- Widget Triggers -------------------- */
-      $('add-note-btn').onclick = () => { closePopovers(); addWidget('note','Note Card',250,220,{text:'', scribble: false}); };
+      $('add-note-btn').onclick = () => { closePopovers(); addWidget('note','Note Card',250,220,{text:''}); };
+      $('add-a4-btn').onclick = () => {
+        closePopovers();
+        const w = Math.max(170, Math.min(420, viewport.clientWidth - 28, (viewport.clientHeight - 160) / 1.414));
+        addWidget('a4', 'A4 page', w, w * 297 / 210 + 36, { style: 'ruled' });
+      };
       $('add-asset-btn').onclick = () => { closePopovers(); $('asset-input').click(); };
       $('asset-input').onchange = async e => {
         const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -3692,155 +4083,219 @@ function rgb2hsv() {
         state.shapes = next; state.selectedIds.clear(); renderBoard(); updateSelectionBar(); toast('Cleared Teacher Layer');
       };
 
-      /* -------------------- Full-Deck PDF Export & Share Engine -------------------- */
-      const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
+      /* ---------- Export & Share ---------- */
+      const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+      const asDataURL = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); });
 
-      async function shareOrDownload(blob, filename, title) {
-        const file = new File([blob], filename, { type: blob.type });
-        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          try { await navigator.share({ title, files: [file] }); return; }
-          catch (err) { if (err.name === 'AbortError') return; }
-        }
-        dl(blob, filename);
-        toast(`Downloaded ${filename}`);
+      /* Blobs (images, video, PDF, slide backgrounds) survive JSON as data URLs */
+      async function packValue(v) {
+        if (v instanceof Blob) return { __blob: await asDataURL(v) };
+        if (Array.isArray(v)) return Promise.all(v.map(packValue));
+        if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) if (k !== 'el') o[k] = await packValue(x); return o; }
+        return v;
       }
-
-      async function renderFullSlideToCanvas(slide, includeStudent = true) {
-        const boxes = [];
-        if (slide.bgImage?.blob) {
-          boxes.push({ x1: slide.bgImage.x, y1: slide.bgImage.y, x2: slide.bgImage.x + slide.bgImage.w, y2: slide.bgImage.y + slide.bgImage.h });
-        }
-        const shapesToDraw = (slide.shapes || []).filter(s => includeStudent || (s.layer || 'student') === 'teacher');
-        shapesToDraw.forEach(s => { if (s.type !== 'eraser' && s.type !== 'erase-area') boxes.push(bounds([s])); });
-        (slide.widgets || []).forEach(w => boxes.push({ x1: w.x, y1: w.y, x2: w.x + w.w, y2: w.y + w.h }));
-
-        const pad = 40;
-        let minX = 0, minY = 0, maxX = Math.max(800, viewport.clientWidth), maxY = Math.max(600, viewport.clientHeight);
-        if (boxes.length) {
-          minX = Math.min(...boxes.map(b => b.x1)) - pad;
-          minY = Math.min(...boxes.map(b => b.y1)) - pad;
-          maxX = Math.max(...boxes.map(b => b.x2)) + pad;
-          maxY = Math.max(...boxes.map(b => b.y2)) + pad;
-        }
-        const width = Math.max(400, Math.round(maxX - minX));
-        const height = Math.max(300, Math.round(maxY - minY));
-        const scale = Math.min(2, 2400 / Math.max(width, height));
-
-        const out = document.createElement('canvas');
-        out.width = Math.round(width * scale);
-        out.height = Math.round(height * scale);
-        const ctx = out.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, out.width, out.height);
-        ctx.setTransform(scale, 0, 0, scale, -minX * scale, -minY * scale);
-
-        if (slide.bgImage?.blob) {
-          await new Promise(resolve => {
-            const img = new Image();
-            img.onload = () => { ctx.drawImage(img, slide.bgImage.x, slide.bgImage.y, slide.bgImage.w, slide.bgImage.h); resolve(); };
-            img.onerror = resolve;
-            img.src = URL.createObjectURL(slide.bgImage.blob);
-          });
-        }
-
-        for (const s of shapesToDraw) drawShape(ctx, s);
-
-        for (const w of (slide.widgets || [])) {
-          ctx.save();
-          const cx = w.x + w.w / 2, cy = w.y + w.h / 2;
-          if (w.rot) { ctx.translate(cx, cy); ctx.rotate(w.rot * Math.PI / 180); ctx.translate(-cx, -cy); }
-          ctx.fillStyle = w.type === 'note' ? '#f1f5f9' : '#ffffff';
-          ctx.strokeStyle = w.type === 'note' ? '#94a3b8' : '#cbd5e1';
-          ctx.lineWidth = 2;
-          ctx.fillRect(w.x, w.y, w.w, w.h);
-          ctx.strokeRect(w.x, w.y, w.w, w.h);
-          ctx.fillStyle = w.type === 'note' ? '#e2e8f0' : '#f1f5f9';
-          ctx.fillRect(w.x, w.y, w.w, 30);
-          ctx.fillStyle = '#0f172a';
-          ctx.font = 'bold 12px Inter, sans-serif';
-          ctx.fillText(w.title || w.type, w.x + 10, w.y + 19, Math.max(20, w.w - 20));
-          if (w.type === 'image' && w.data?.blob) {
-            await new Promise(resolve => {
-              const img = new Image();
-              img.onload = () => { ctx.drawImage(img, w.x + 8, w.y + 38, w.w - 16, w.h - 46); resolve(); };
-              img.onerror = resolve;
-              img.src = URL.createObjectURL(w.data.blob);
-            });
-          } else if (w.data?.text) {
-            ctx.fillStyle = '#1e293b';
-            ctx.font = '13px Inter, sans-serif';
-            const lines = String(w.data.text).split('\n').slice(0, Math.floor((w.h - 44) / 18));
-            lines.forEach((ln, idx) => ctx.fillText(ln, w.x + 10, w.y + 52 + idx * 18, Math.max(20, w.w - 20)));
-          } else if (w.type === 'chem' && w.data?.smiles) {
-            ctx.fillStyle = '#0e7490';
-            ctx.font = '12px monospace';
-            ctx.fillText(`SMILES: ${w.data.smiles}`, w.x + 10, w.y + 56, Math.max(20, w.w - 20));
-          } else if (w.type === 'pdb-3d' && w.data?.pdbId) {
-            ctx.fillStyle = '#0f766e';
-            ctx.font = 'bold 14px Inter, sans-serif';
-            ctx.fillText(`PDB Structure: ${w.data.pdbId}`, w.x + 10, w.y + 56, Math.max(20, w.w - 20));
-          }
-          ctx.restore();
-        }
-        return out;
+      async function unpackValue(v) {
+        if (v?.__blob) return (await fetch(v.__blob)).blob();
+        if (Array.isArray(v)) return Promise.all(v.map(unpackValue));
+        if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = await unpackValue(x); return o; }
+        return v;
       }
-
-      async function buildDeckPdfBlob(includeStudent = true) {
-        if (!window.jspdf?.jsPDF) throw new Error('jsPDF loading…');
+      async function packDeck() {
         syncActiveSlideToDeck();
-        let pdf = null;
-        for (let i = 0; i < state.slides.length; i++) {
-          toast(`Rendering slide ${i + 1}/${state.slides.length}…`);
-          const c = await renderFullSlideToCanvas(state.slides[i], includeStudent);
-          const orient = c.width >= c.height ? 'l' : 'p';
-          if (!pdf) pdf = new window.jspdf.jsPDF({ orientation: orient, unit: 'px', format: [c.width, c.height] });
-          else pdf.addPage([c.width, c.height], orient);
-          pdf.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, c.width, c.height);
-        }
-        return pdf.output('blob');
+        return { version: 6, activeSlideId: state.activeSlideId, layerNames: state.layerNames, boardBg: state.boardBg,
+          slides: await packValue(state.slides.map(({ undoStack, redoStack, ...s }) => s)) };
       }
 
       async function buildWhiteboardZipBlob() {
-        if (!window.JSZip) throw new Error('JSZip loading…');
-        syncActiveSlideToDeck();
+        if (!window.JSZip) throw new Error('JSZip is still loading');
         const zip = new JSZip();
-        const deck = {
-          version: 5,
-          activeSlideId: state.activeSlideId,
-          layerNames: state.layerNames,
-          slides: state.slides.map(s => ({
-            id: s.id, name: s.name, camera: s.camera, shapes: s.shapes, links: s.links || [],
-            widgets: (s.widgets || []).map(w => ({ ...w, data: { ...w.data, blob: undefined } }))
-          }))
+        zip.file('deck.json', JSON.stringify(await packDeck()));
+        return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      }
+
+      async function buildHtmlBlob() {
+        const deck = await packDeck();
+        deck.exportId = uid();
+        const json = JSON.stringify(deck).replace(/</g, '\\u003c');
+        const tail = [];
+        for (let n = $('sb-capture').nextElementSibling; n; n = n.nextElementSibling)
+          if (n.tagName === 'SCRIPT' && n.id !== 'sb-deck') tail.push(n.outerHTML);
+        return new Blob(['<!DOCTYPE html>\n' + window.__sbShell + '\n<script type="application/json" id="sb-deck">' + json + '<\/script>\n' + tail.join('\n') + '\n<\/body></html>'], { type: 'text/html' });
+      }
+
+      /* Photograph one live widget: DOM, KaTeX, form values, canvases and 3D */
+      async function snapWidget(w) {
+        const el = w.el;
+        try {
+          const skip = /resize-handle|rot-handle|node-port|widget-actions/;
+          const c = await htmlToImage.toCanvas(el, { pixelRatio: 2, width: w.w, height: w.h,
+            style: { left: '0', top: '0', margin: '0', transform: 'none' },
+            filter: n => !(typeof n.className === 'string' && skip.test(n.className)) && n.tagName !== 'IFRAME' });
+          const x = c.getContext('2d'), base = el.getBoundingClientRect(), k = (c.width / w.w) / state.camera.zoom;
+          const inner = el.style.transform; el.style.transform = 'none';
+          const o = el.getBoundingClientRect();
+          const boxOf = n => { const r = n.getBoundingClientRect(); return [(r.left - o.left) * k, (r.top - o.top) * k, r.width * k, r.height * k]; };
+          for (const host of el.querySelectorAll('.sb-ngl')) {
+            if (!host._ngl) continue;
+            const img = await loadImg(URL.createObjectURL(await host._ngl.makeImage({ factor: 2, antialias: true })));
+            if (img) x.drawImage(img, ...boxOf(host));
+          }
+          for (const v of el.querySelectorAll('video')) if (v.readyState >= 2) x.drawImage(v, ...boxOf(v));
+          el.style.transform = inner;
+          return c;
+        } catch (e) { console.warn('widget snapshot failed', w.type, e); return null; }
+      }
+
+      async function renderSlide(slide, includeStudent) {
+        if (slide.id !== state.activeSlideId) loadSlideIntoView(slide);
+        await document.fonts.ready;
+        const widgets = state.showWidgetsLayer ? state.widgets : [];
+        for (let t = 0; t < 40 && widgets.some(w => w.type === 'pdb-3d' && !w.el.querySelector('.sb-ngl')?._ngl); t++) await sleep(250);
+        await sleep(400);
+        const shapes = state.shapes.filter(s => {
+          const teacher = s.layer === 'teacher';
+          return (includeStudent || teacher) && (teacher ? state.showTeacherLayer : state.showStudentLayer);
+        });
+        const bgi = state.showBgLayer && slide.bgImage?.blob ? slide.bgImage : null;
+        const boxes = shapes.filter(s => s.type !== 'eraser' && s.type !== 'erase-area').map(s => bounds([s]));
+        widgets.forEach(w => { const r = Math.hypot(w.w, w.h) / 2, cx = w.x + w.w / 2, cy = w.y + w.h / 2;
+          boxes.push(w.rot ? { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r } : { x1: w.x, y1: w.y, x2: w.x + w.w, y2: w.y + w.h }); });
+        if (bgi) boxes.push({ x1: bgi.x, y1: bgi.y, x2: bgi.x + bgi.w, y2: bgi.y + bgi.h });
+        if (!boxes.length) boxes.push({ x1: 0, y1: 0, x2: 800, y2: 600 });
+        const minX = Math.min(...boxes.map(b => b.x1)) - 40, minY = Math.min(...boxes.map(b => b.y1)) - 40;
+        const width = Math.max(400, Math.max(...boxes.map(b => b.x2)) + 40 - minX), height = Math.max(300, Math.max(...boxes.map(b => b.y2)) + 40 - minY);
+        const scale = Math.min(2, 3000 / Math.max(width, height));
+        const make = () => { const c = document.createElement('canvas'); c.width = Math.round(width * scale); c.height = Math.round(height * scale); return c; };
+        const world = x => x.setTransform(scale, 0, 0, scale, -minX * scale, -minY * scale);
+        const out = make(), ctx = out.getContext('2d'), night = document.body.classList.contains('night');
+        ctx.fillStyle = night ? '#0b1220' : '#ffffff'; ctx.fillRect(0, 0, out.width, out.height);
+        world(ctx);
+        if (state.boardBg === 'dotted') {
+          ctx.fillStyle = night ? 'rgba(255,255,255,.3)' : 'rgba(100,116,139,.35)';
+          for (let x = Math.ceil(minX / 24) * 24; x < minX + width; x += 24)
+            for (let y = Math.ceil(minY / 24) * 24; y < minY + height; y += 24) ctx.fillRect(x - .8, y - .8, 1.6, 1.6);
+        }
+        if (state.boardBg === 'ruled' || state.boardBg === 'grid') {
+          const step = state.boardBg === 'ruled' ? 32 : 24;
+          ctx.fillStyle = 'rgba(100,140,200,.32)';
+          for (let y = Math.ceil(minY / step) * step; y < minY + height; y += step) ctx.fillRect(minX, y, width, 1);
+          if (state.boardBg === 'grid') for (let x = Math.ceil(minX / step) * step; x < minX + width; x += step) ctx.fillRect(x, minY, 1, height);
+        }
+        const cam = state.camera, d = window.devicePixelRatio || 1;
+        state.camera = { x: -minX * scale / d, y: -minY * scale / d, zoom: scale / d };
+        try { drawCoordinateGrid(ctx); } finally { state.camera = cam; }
+        world(ctx);
+        if (bgi) { const i = await loadImg(URL.createObjectURL(bgi.blob)); if (i) ctx.drawImage(i, bgi.x, bgi.y, bgi.w, bgi.h); }
+        for (const w of widgets) {
+          const shot = await snapWidget(w);
+          ctx.save();
+          ctx.translate(w.x + w.w / 2, w.y + w.h / 2); ctx.rotate((w.rot || 0) * Math.PI / 180);
+          if (shot) ctx.drawImage(shot, -w.w / 2, -w.h / 2, w.w, w.h);
+          else { ctx.strokeStyle = '#94a3b8'; ctx.strokeRect(-w.w / 2, -w.h / 2, w.w, w.h); ctx.fillStyle = '#64748b'; ctx.fillText(w.title || w.type, -w.w / 2 + 10, -w.h / 2 + 20); }
+          ctx.restore();
+        }
+        if (state.showWidgetsLayer) for (const l of state.links || []) {
+          const a = widgets.find(w => w.id === l.fromId), b = widgets.find(w => w.id === l.toId);
+          if (!a || !b) continue;
+          const pt = (w, p) => { const [x, y] = spunPoint(w, p === 'left' ? w.x : p === 'right' ? w.x + w.w : w.x + w.w / 2, p === 'top' ? w.y : p === 'bottom' ? w.y + w.h : w.y + w.h / 2); return { x, y }; };
+          ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.5; ctx.stroke(new Path2D(makeBezierPath(pt(a, l.fromPort), pt(b, l.toPort), l.fromPort, l.toPort)));
+        }
+        const ink = make(), ix = ink.getContext('2d'); world(ix);
+        for (const s of shapes) drawShape(ix, s);
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ink, 0, 0);
+        return { canvas: out, width, height };
+      }
+
+      async function buildDeckPdfBlob(includeStudent = true) {
+        if (!window.PDFLib || !window.htmlToImage) throw new Error('PDF libraries are still loading (internet needed)');
+        syncActiveSlideToDeck();
+        const home = state.activeSlideId, doc = await PDFLib.PDFDocument.create();
+        doc.setTitle('ScienceBoard'); doc.setCreator('ScienceBoard');
+        try {
+          for (let i = 0; i < state.slides.length; i++) {
+            toast(`Rendering slide ${i + 1}/${state.slides.length}…`);
+            const r = await renderSlide(state.slides[i], includeStudent);
+            const png = await doc.embedPng(r.canvas.toDataURL('image/png'));
+            const k = Math.min(.75, 14400 / Math.max(r.width, r.height));
+            doc.addPage([r.width * k, r.height * k]).drawImage(png, { x: 0, y: 0, width: r.width * k, height: r.height * k });
+          }
+        } finally {
+          if (state.activeSlideId !== home) { syncActiveSlideToDeck(); loadSlideIntoView(state.slides.find(s => s.id === home)); }
+        }
+        if (includeStudent) {   // handouts never carry the source, which holds every answer
+          const add = async (blob, name, mimeType, description) => doc.attach(new Uint8Array(await blob.arrayBuffer()), name, { mimeType, description });
+          await add(await buildHtmlBlob(), 'scienceboard-live.html', 'text/html', 'Live board: open in a browser for working models and widgets');
+          await add(await buildWhiteboardZipBlob(), 'scienceboard.whiteboard', 'application/zip', 'Editable ScienceBoard deck');
+        }
+        return new Blob([await doc.save()], { type: 'application/pdf' });   // pdf-lib writes PDF 1.7
+      }
+
+      /* Sharing needs a fresh tap, so build first and then show the Share button */
+      function shareSheet(blob, name, type) {
+        $('sb-sheet')?.remove();
+        const wrap = document.createElement('div'); wrap.id = 'sb-sheet';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:200;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,23,42,.4);padding:16px';
+        wrap.innerHTML = '<div style="width:100%;max-width:360px;background:#fff;color:#0f172a;border-radius:16px;padding:16px;display:grid;gap:8px;font-size:14px"><b></b><button data-a="share" style="padding:12px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:600">Share</button><button data-a="save" style="padding:12px;border-radius:10px;background:#e2e8f0">Download</button><button data-a="x" style="padding:8px">Close</button></div>';
+        wrap.querySelector('b').textContent = `${name} (${(blob.size / 1048576).toFixed(1)} MB)`;
+        const btn = wrap.querySelector('[data-a="share"]');
+        let file = new File([blob], name, { type }), asText = null;
+        const useText = async () => {
+          const data = (await asDataURL(blob)).split(',')[1];
+          asText = new File(['SCIENCEBOARD1:' + data], name + '.txt', { type: 'text/plain' });
+          file = asText; btn.textContent = 'Share as .whiteboard.txt';
         };
-        zip.file('deck.json', JSON.stringify(deck, null, 2));
-        return zip.generateAsync({ type: 'blob' });
+        const can = () => !!(navigator.share && navigator.canShare?.({ files: [file] }));
+        wrap.onclick = async e => {
+          const a = e.target.dataset.a;
+          if (a === 'x' || e.target === wrap) return wrap.remove();
+          if (a === 'save') return dl(blob, name);
+          if (a !== 'share') return;
+          try { await navigator.share({ files: [file] }); wrap.remove(); }
+          catch (err) {
+            if (err.name === 'AbortError') return;
+            if (name.endsWith('.whiteboard') && !asText) { await useText(); toast('Tap again to share as text'); }
+            else toast('Sharing blocked here. Use Download.');
+          }
+        };
+        document.body.appendChild(wrap);
+        (async () => {
+          if (!can() && name.endsWith('.whiteboard')) await useText();
+          if (!can()) { btn.disabled = true; btn.textContent = 'Sharing not supported: use Download'; }
+        })();
       }
 
-      function buildHtmlBlob() {
-        return new Blob([document.documentElement.outerHTML], { type: 'text/html' });
-      }
-
-      $('export-html-btn').onclick = () => { closePopovers(); dl(buildHtmlBlob(), 'scienceboard.html'); toast('Exported HTML'); };
-      $('export-pdf-btn').onclick = async () => { closePopovers(); try { dl(await buildDeckPdfBlob(true), 'scienceboard-full-deck.pdf'); toast('Exported full PDF deck!'); } catch (e) { toast(e.message); } };
-      $('export-blank-pdf-btn').onclick = async () => { closePopovers(); try { dl(await buildDeckPdfBlob(false), 'scienceboard-handout.pdf'); toast('Exported blank handout!'); } catch (e) { toast(e.message); } };
-      $('export-zip-btn').onclick = async () => { closePopovers(); try { dl(await buildWhiteboardZipBlob(), 'scienceboard.whiteboard'); toast('Exported .whiteboard deck'); } catch (e) { toast(e.message); } };
-
-      $('share-pdf-btn').onclick = async () => { closePopovers(); try { await shareOrDownload(await buildDeckPdfBlob(true), 'scienceboard-full-deck.pdf', 'ScienceBoard PDF'); } catch (e) { toast(e.message); } };
-      $('share-html-btn').onclick = async () => { closePopovers(); await shareOrDownload(buildHtmlBlob(), 'scienceboard.html', 'ScienceBoard HTML'); };
-      $('share-wb-btn').onclick = async () => { closePopovers(); try { await shareOrDownload(await buildWhiteboardZipBlob(), 'scienceboard.whiteboard', 'ScienceBoard Deck'); } catch (e) { toast(e.message); } };
+      const run = async fn => { closePopovers(); try { toast('Preparing…'); await fn(); } catch (e) { console.error(e); toast(e.message || 'Export failed'); } };
+      const kinds = {
+        pdf: [() => buildDeckPdfBlob(true), 'scienceboard-full-deck.pdf', 'application/pdf'],
+        html: [buildHtmlBlob, 'scienceboard.html', 'text/html'],
+        wb: [buildWhiteboardZipBlob, 'scienceboard.whiteboard', 'application/octet-stream']
+      };
+      for (const [btnId, k] of [['export-pdf-btn', 'pdf'], ['export-html-btn', 'html'], ['export-zip-btn', 'wb']])
+        $(btnId).onclick = () => run(async () => dl(await kinds[k][0](), kinds[k][1]));
+      for (const k of Object.keys(kinds))
+        $(`share-${k}-btn`).onclick = () => run(async () => shareSheet(await kinds[k][0](), kinds[k][1], kinds[k][2]));
+      $('export-blank-pdf-btn').onclick = () => run(async () => dl(await buildDeckPdfBlob(false), 'scienceboard-handout.pdf'));
 
       $('import-zip-btn').onclick = () => $('zip-input').click();
       $('zip-input').onchange = async e => {
         const f = e.target.files[0]; e.target.value = ''; if (!f || !window.JSZip) return;
         try {
-          const zip = await JSZip.loadAsync(f);
+          let src = f;
+          if (/\.txt$/i.test(f.name)) {
+            const t = (await f.text()).trim();
+            if (!t.startsWith('SCIENCEBOARD1:')) throw new Error('Not a ScienceBoard file');
+            src = await (await fetch('data:application/zip;base64,' + t.slice(14))).blob();
+          }
+          const zip = await JSZip.loadAsync(src);
           const json = await zip.file('deck.json')?.async('string');
           if (!json) throw new Error('Missing deck.json');
           const parsed = JSON.parse(json);
           if (!Array.isArray(parsed.slides) || !parsed.slides.length) throw new Error('Invalid deck');
           state.layerNames = parsed.layerNames || state.layerNames;
-          state.slides = parsed.slides;
+          state.slides = await unpackValue(parsed.slides);
+          if (parsed.boardBg) state.boardBg = parsed.boardBg;
           loadSlideIntoView(state.slides.find(s => s.id === parsed.activeSlideId) || state.slides[0]);
           syncLayersUI();
           saveNow();
@@ -3861,7 +4316,7 @@ function rgb2hsv() {
       (async () => {
         try {
           db = await openDB();
-          const saved = await new Promise((res, rej) => { const r = db.transaction('board').objectStore('board').get('current'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+          const saved = await new Promise((res, rej) => { const r = db.transaction('board').objectStore('board').get(DB_KEY); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
           if (saved?.slides?.length) {
             if (saved.layerNames) state.layerNames = saved.layerNames;
             state.slides = saved.slides;
@@ -3869,6 +4324,13 @@ function rgb2hsv() {
             syncLayersUI();
           }
         } catch {}
+        if (!state.slides.length && embedded) {
+          state.layerNames = embedded.layerNames || state.layerNames;
+          state.boardBg = embedded.boardBg || state.boardBg;
+          state.slides = await unpackValue(embedded.slides);
+          loadSlideIntoView(state.slides.find(s => s.id === embedded.activeSlideId) || state.slides[0]);
+          syncLayersUI();
+        }
         if (!state.slides.length) { const s = createEmptySlide('Slide 1'); state.slides = [s]; loadSlideIntoView(s); syncLayersUI(); }
         ready = true;
       })();
