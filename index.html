@@ -2118,6 +2118,8 @@ function rgb2hsv() {
         renderSlideBackground(slide);
         state.activeSlideId = slide.id;
         state.camera = slide.camera ? { ...slide.camera } : { x: 0, y: 0, zoom: 1 };
+        { const c = state.camera, z = Math.max(0.25, Math.min(4, c.zoom || 1)), k = z / (c.zoom || 1), cx = innerWidth / 2, cy = innerHeight / 2;
+          if (k !== 1) Object.assign(c, { x: cx - (cx - c.x) * k, y: cy - (cy - c.y) * k, zoom: z }); }
         state.shapes = slide.shapes || [];
         state.links = slide.links || [];
         state.undoStack = slide.undoStack || [];
@@ -2784,13 +2786,13 @@ function rgb2hsv() {
               const p0 = pts[i - 1], p1 = pts[i];
               const dx = p1.x - p0.x, dy = p1.y - p0.y;
               const nib = Math.abs(Math.cos(Math.atan2(dy, dx) - Math.PI / 4));
-              ctx.lineWidth = Math.max(1, (s.size || 3) * (0.4 + 1.8 * nib));
+              ctx.lineWidth = Math.max(s.unit || 1, (s.size || 3) * (0.4 + 1.8 * nib));
               ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
             }
           } else {
             if (s.type === 'pen' && s.brush === 'marker') { ctx.lineCap = 'square'; ctx.lineWidth = (s.size || 3) * 2.2; ctx.globalAlpha = (s.opacity ?? 1) * 0.72; }
-            if (s.type === 'pen' && s.brush === 'dashed') ctx.setLineDash([Math.max(6, (s.size||3)*3), Math.max(5, (s.size||3)*2)]);
-            if (s.type === 'pen' && s.brush === 'dotted') ctx.setLineDash([0.5, Math.max(5, (s.size||3)*2.2)]);
+            if (s.type === 'pen' && s.brush === 'dashed') ctx.setLineDash([Math.max(6*(s.unit||1), (s.size||3)*3), Math.max(5*(s.unit||1), (s.size||3)*2)]);
+            if (s.type === 'pen' && s.brush === 'dotted') ctx.setLineDash([0.5*(s.unit||1), Math.max(5*(s.unit||1), (s.size||3)*2.2)]);
             ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
             if (pts.length === 1) ctx.lineTo(pts[0].x + 0.01, pts[0].y);
             else if (pts.length > 2) {
@@ -2805,7 +2807,7 @@ function rgb2hsv() {
         } else if (s.type === 'line') { ctx.beginPath(); ctx.moveTo(s.x1,s.y1); ctx.lineTo(s.x2,s.y2); ctx.stroke(); }
         else if (s.type === 'connector-straight') {
           ctx.beginPath(); ctx.moveTo(s.x1,s.y1); ctx.lineTo(s.x2,s.y2); ctx.stroke();
-          const ang = Math.atan2(s.y2-s.y1, s.x2-s.x1), hl = Math.max(10, (s.size||3)*3.8);
+          const ang = Math.atan2(s.y2-s.y1, s.x2-s.x1), hl = Math.max(10*(s.unit||1), (s.size||3)*3.8);
           ctx.beginPath(); ctx.moveTo(s.x2,s.y2); ctx.lineTo(s.x2-hl*Math.cos(ang-Math.PI/6), s.y2-hl*Math.sin(ang-Math.PI/6)); ctx.moveTo(s.x2,s.y2); ctx.lineTo(s.x2-hl*Math.cos(ang+Math.PI/6), s.y2-hl*Math.sin(ang+Math.PI/6)); ctx.stroke();
         } else if (s.type === 'connector-elbow') {
           const mx = (s.x1+s.x2)/2; ctx.beginPath(); ctx.moveTo(s.x1,s.y1); ctx.lineTo(mx,s.y1); ctx.lineTo(mx,s.y2); ctx.lineTo(s.x2,s.y2); ctx.stroke();
@@ -3191,6 +3193,7 @@ function rgb2hsv() {
 
       /* -------------------- Pointer Input (Buttons work even in Pen Mode, Freeform Lasso) -------------------- */
       const activePointers = new Map(); let pinchState = null;
+      const clampZoom = z => Math.max(0.25, Math.min(4, z || 1));
       const toWorld = e => { const r = viewport.getBoundingClientRect(), c = state.camera; return { x: (e.clientX-r.left-c.x)/c.zoom, y: (e.clientY-r.top-c.y)/c.zoom, pr: e.pointerType === 'pen' ? e.pressure : 0.6 }; };
       const getPinch = () => { const pts = [...activePointers.values()]; return { dist: Math.hypot(pts[1].x-pts[0].x, pts[1].y-pts[0].y)||1, cx: (pts[0].x+pts[1].x)/2, cy: (pts[0].y+pts[1].y)/2 }; };
 
@@ -3216,6 +3219,34 @@ function rgb2hsv() {
         return null;
       };
       const fingers = new Map(); let two = null, lastTap = 0;
+      let penSeen = false, penDown = false, lastPen = 0;
+      const rejected = new Set();
+      const onBoard = t => t === activeCanvas || t === viewport;
+      const isPalm = e => Math.max(e.width || 0, e.height || 0) > 70;
+      function dropTouches() {
+        const ids = [...fingers.keys()].filter(id => activePointers.has(id));
+        ids.forEach(id => { rejected.add(id); activePointers.delete(id); });
+        clearTimeout(two?.timer); two = null; lastTap = 0; fingers.clear(); tap = null; pinchState = null;
+        if (ids.includes(state.pointer)) {
+          state.pointer = state.pan = state.currentShape = state.marquee = state.lassoPoints = state.selDrag = state.xform = null;
+          renderBoard(); renderActive();
+        }
+      }
+      ['pointerdown','pointermove','pointerup','pointercancel'].forEach(type => window.addEventListener(type, e => {
+        const end = type === 'pointerup' || type === 'pointercancel';
+        if (e.pointerType === 'pen') {
+          penSeen = true; lastPen = Date.now();
+          if (type === 'pointerdown' && viewport.contains(e.target)) { penDown = true; dropTouches(); }
+          if (end) penDown = false;
+          return;
+        }
+        if (e.pointerType !== 'touch') return;
+        if (type === 'pointerdown') {
+          rejected.delete(e.pointerId);
+          if (onBoard(e.target) && (penDown || Date.now() - lastPen < 500 || isPalm(e))) rejected.add(e.pointerId);
+        } else if (type === 'pointermove' && fingers.has(e.pointerId) && isPalm(e)) dropTouches();
+        if (rejected.has(e.pointerId)) { e.preventDefault(); e.stopImmediatePropagation(); if (end) rejected.delete(e.pointerId); }
+      }, true));
       window.addEventListener('pointerdown', e => {
         if (e.pointerType !== 'touch' || !viewport.contains(e.target)) return;
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -3282,6 +3313,7 @@ function rgb2hsv() {
         }
         if (activePointers.size > 2) pinchState = null;
         if (activePointers.size > 2 || state.pointer !== null) return;
+        if (e.pointerType === 'touch' && penSeen && state.tool !== 'pan') return;
         e.preventDefault(); document.activeElement.blur(); state.pointer = e.pointerId; viewport.setPointerCapture(e.pointerId);
 
         if (state.tool === 'pan' || state.spaceHeld || e.button === 1) {
@@ -3331,7 +3363,7 @@ function rgb2hsv() {
         }
         const type = state.tool;
         state.currentShape = {
-          id: uid(), type, color: state.color, size: type === 'eraser' ? state.size*2.5 : state.size,
+          id: uid(), type, color: state.color, size: (type === 'eraser' ? state.size*2.5 : state.size) / state.camera.zoom, unit: 1 / state.camera.zoom,
           eraserShape: state.eraserShape, opacity: type === 'pen' ? state.brushOpacity : state.highlightOpacity,
           brush: type === 'pen' ? state.brushType : undefined,
           mpBrush: type === 'pen' && state.brushType === 'mypaint' ? +$('mp-brush').value : undefined,
@@ -3355,7 +3387,7 @@ function rgb2hsv() {
         if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activePointers.size === 2 && pinchState) {
           e.preventDefault(); const r = viewport.getBoundingClientRect(), m = getPinch();
-          const nz = Math.max(1e-6, Math.min(1e6, pinchState.zoom*(m.dist/pinchState.dist)));
+          const nz = clampZoom(pinchState.zoom*(m.dist/pinchState.dist));
           state.camera.zoom = nz;
           state.camera.x = (m.cx-r.left) - ((pinchState.cx-r.left-pinchState.camX)/pinchState.zoom)*nz;
           state.camera.y = (m.cy-r.top) - ((pinchState.cy-r.top-pinchState.camY)/pinchState.zoom)*nz;
@@ -3445,7 +3477,7 @@ function rgb2hsv() {
       viewport.addEventListener('pointerup', endPointer);
       viewport.addEventListener('pointercancel', endPointer);
 
-      function zoomAt(cx, cy, z) { const r = viewport.getBoundingClientRect(), c = state.camera; z = Math.max(1e-6, Math.min(1e6, z)); const sx = cx-r.left, sy = cy-r.top, k = z/c.zoom; c.x = sx-(sx-c.x)*k; c.y = sy-(sy-c.y)*k; c.zoom = z; applyCamera(); }
+      function zoomAt(cx, cy, z) { const r = viewport.getBoundingClientRect(), c = state.camera; z = clampZoom(z); const sx = cx-r.left, sy = cy-r.top, k = z/c.zoom; c.x = sx-(sx-c.x)*k; c.y = sy-(sy-c.y)*k; c.zoom = z; applyCamera(); }
       const zoomCentre = k => { const r = viewport.getBoundingClientRect(); zoomAt(r.left+r.width/2, r.top+r.height/2, state.camera.zoom*k); };
       $('zoom-in-btn').onclick = () => zoomCentre(1.2); $('zoom-out-btn').onclick = () => zoomCentre(1/1.2);
       $('zoom-reset-btn').onclick = () => { Object.assign(state.camera, { x: 0, y: 0, zoom: 1 }); applyCamera(); };
@@ -4009,53 +4041,97 @@ function rgb2hsv() {
       $('add-reveal-btn').onclick = () => { closePopovers(); addWidget('reveal','Reveal Answer',260,210,{shown:false}); };
 
       /* -------------------- MuPDF Drawer -------------------- */
-      let mupdfLib = null, pdfState = { doc: null, name: '', count: 0 };
+      let pdfState = { doc: null, name: '', count: 0 };
       const openPdfDrawer = open => { closePopovers(); toggleSlidesDrawer(false); $('pdf-drawer').classList.toggle('translate-x-full', !open); $('pdf-backdrop').classList.toggle('hidden', !open); };
       const setPdfStatus = msg => { $('pdf-status').classList.toggle('hidden', !msg); if (msg) $('pdf-status-text').textContent = msg; };
-      async function ensureMuPDF() {
-        if (mupdfLib) return mupdfLib;
-        for (const url of ['https://esm.sh/mupdf', 'https://cdn.jsdelivr.net/npm/mupdf/+esm']) { try { mupdfLib = await import(url); return mupdfLib; } catch {} }
-        throw new Error('MuPDF unavailable');
+      // MuPDF runs in a worker so rendering never freezes the board.
+      const PDF_WORKER = `
+        let lib, doc;
+        const load = async () => { for (const u of ['https://esm.sh/mupdf', 'https://cdn.jsdelivr.net/npm/mupdf/+esm']) { try { return await import(u); } catch {} } throw new Error('MuPDF unavailable'); };
+        self.onmessage = async ({ data: m }) => {
+          try {
+            lib ||= await load();
+            if (m.buf) { doc = lib.Document.openDocument(new Uint8Array(m.buf), 'application/pdf'); return self.postMessage({ id: m.id, count: doc.countPages() }); }
+            const p = doc.loadPage(m.page), r = p.getBounds(), k = Math.min(m.scale, 2200 / Math.max(r[2] - r[0], r[3] - r[1]));
+            const pm = p.toPixmap(lib.Matrix.scale(k, k), lib.ColorSpace.DeviceRGB, false, true);
+            const out = { id: m.id, blob: new Blob([pm.asJPEG(88)], { type: 'image/jpeg' }), width: pm.getWidth(), height: pm.getHeight() };
+            pm.destroy?.(); p.destroy?.(); self.postMessage(out);
+          } catch (err) { self.postMessage({ id: m.id, error: String(err) }); }
+        };`;
+      // One job at a time; urgent jobs (a tapped page) jump the queue.
+      function openPdfEngine() {
+        const url = URL.createObjectURL(new Blob([PDF_WORKER], { type: 'text/javascript' }));
+        const worker = new Worker(url, { type: 'module' }), queue = []; let job = null, seq = 0, dead = false;
+        const next = () => { if (job || !queue.length) return; job = queue.shift(); worker.postMessage(job.msg, job.msg.buf ? [job.msg.buf] : []); };
+        const fail = () => { dead = true; [job, ...queue.splice(0)].forEach(j => j?.no(new Error('PDF engine stopped'))); job = null; worker.terminate(); URL.revokeObjectURL(url); };
+        worker.onmessage = ({ data }) => { const j = job; job = null; if (j) data.error ? j.no(new Error(data.error)) : j.ok(data); next(); };
+        worker.onerror = fail;
+        return { close: fail, run: (msg, urgent) => new Promise((ok, no) => {
+          if (dead) return no(new Error('PDF engine stopped'));
+          queue[urgent ? 'unshift' : 'push']({ msg: { ...msg, id: ++seq }, ok, no }); next();
+        }) };
       }
-      async function renderPdfPageToBlob(doc, i, scale=1.5) {
-        const p = doc.loadPage(i), pm = p.toPixmap(mupdfLib.Matrix.scale(scale,scale), mupdfLib.ColorSpace.DeviceRGB, false, true);
-        const out = { blob: new Blob([pm.asPNG()], { type:'image/png' }), width: pm.getWidth(), height: pm.getHeight() };
-        pm.destroy?.(); p.destroy?.(); return out;
-      }
+      let thumbWatcher = null, thumbUrls = [];
       async function loadPdfFile(file) {
-        pdfState.name = file.name; $('pdf-filename').textContent = file.name; $('pdf-pages-grid').innerHTML = '';
+        pdfState.doc?.close(); thumbWatcher?.disconnect(); thumbUrls.forEach(u => URL.revokeObjectURL(u)); thumbUrls = [];
+        const engine = openPdfEngine(), grid = $('pdf-pages-grid');
+        pdfState = { doc: engine, name: file.name, count: 0 };
+        $('pdf-filename').textContent = file.name; grid.innerHTML = ''; $('render-all-slides-btn').disabled = true;
         try {
-          setPdfStatus('Loading MuPDF…'); const mupdf = await ensureMuPDF();
-          const doc = mupdf.Document.openDocument(new Uint8Array(await file.arrayBuffer()), 'application/pdf');
-          pdfState.doc = doc; pdfState.count = doc.countPages();
-          $('pdf-page-count').textContent = `${pdfState.count} pages`; $('render-all-slides-btn').disabled = !pdfState.count;
-          for (let i=0; i<pdfState.count; i++) {
-            setPdfStatus(`Thumbnail ${i+1}/${pdfState.count}…`);
-            const { blob } = await renderPdfPageToBlob(doc, i, 0.5);
-            const card = document.createElement('button'); card.className = 'bg-slate-50 border border-slate-200 rounded-xl p-2 text-left hover:border-violet-500';
-            card.innerHTML = `<img src="${URL.createObjectURL(blob)}" class="w-full aspect-[4/3] object-contain bg-white rounded-lg mb-1"><div class="text-xs font-semibold">Page ${i+1}</div>`;
-            card.onclick = async () => { const hi = await renderPdfPageToBlob(doc, i, 2.0); addWidget('image', `${file.name} p.${i+1}`, Math.min(600, hi.width), Math.min(480, hi.height), { blob: hi.blob }); openPdfDrawer(false); };
-            $('pdf-pages-grid').appendChild(card);
+          setPdfStatus('Opening PDF…');
+          const { count } = await engine.run({ buf: await file.arrayBuffer() });
+          if (pdfState.doc !== engine) return;
+          pdfState.count = count; $('pdf-page-count').textContent = `${count} pages`; $('render-all-slides-btn').disabled = !count;
+          // Thumbnails render only as they scroll near view.
+          thumbWatcher = new IntersectionObserver((entries, watch) => entries.forEach(async en => {
+            if (!en.isIntersecting) return;
+            const card = en.target; watch.unobserve(card);
+            try {
+              const { blob } = await engine.run({ page: +card.dataset.page, scale: 0.4 });
+              if (pdfState.doc !== engine) return;
+              const u = URL.createObjectURL(blob); thumbUrls.push(u); card.querySelector('img').src = u;
+            } catch {}
+          }), { root: grid, rootMargin: '200px' });
+          for (let i = 0; i < count; i++) {
+            const card = document.createElement('button'); card.dataset.page = i;
+            card.className = 'bg-slate-50 border border-slate-200 rounded-xl p-2 text-left hover:border-violet-500';
+            card.innerHTML = `<img alt="" class="w-full aspect-[4/3] object-contain bg-white rounded-lg mb-1"><div class="text-xs font-semibold">Page ${i+1}</div>`;
+            card.onclick = async () => {
+              setPdfStatus(`Opening page ${i+1}…`);
+              try {
+                const hi = await engine.run({ page: i, scale: 2 }, true);
+                addWidget('image', `${file.name} p.${i+1}`, Math.min(600, hi.width), Math.min(480, hi.height), { blob: hi.blob }); openPdfDrawer(false);
+              } catch { toast('Could not render that page.'); }
+              setPdfStatus('');
+            };
+            grid.appendChild(card); thumbWatcher.observe(card);
           }
           setPdfStatus('');
         } catch {
-          setPdfStatus(''); $('pdf-pages-grid').innerHTML = `<div class="col-span-full text-center py-6"><button id="pdf-fb" class="px-4 py-2 bg-violet-600 text-white text-xs font-semibold rounded-xl">Embed PDF Widget</button></div>`;
+          if (pdfState.doc !== engine) return;
+          engine.close(); pdfState.doc = null;
+          setPdfStatus(''); grid.innerHTML = `<div class="col-span-full text-center py-6"><button id="pdf-fb" class="px-4 py-2 bg-violet-600 text-white text-xs font-semibold rounded-xl">Embed PDF Widget</button></div>`;
           $('pdf-fb').onclick = () => { addWidget('pdf', file.name, 340, 420, { blob: file }); openPdfDrawer(false); };
         }
       }
       async function renderAllPdfAsSlides() {
-        if (!pdfState.doc) return; syncActiveSlideToDeck(); let first = null;
-        for (let i=0; i<pdfState.count; i++) {
-          setPdfStatus(`Importing slide ${i+1}/${pdfState.count}…`);
-          const hi = await renderPdfPageToBlob(pdfState.doc, i, 1.8);
-          const slide = createEmptySlide(`${pdfState.name.replace(/\.pdf$/i,'')} p.${i+1}`);
+        const { doc, name, count } = pdfState; if (!doc) return;
+        const btn = $('render-all-slides-btn'); btn.disabled = true; syncActiveSlideToDeck(); let done = 0;
+        try {
+        for (let i=0; i<count; i++) {
+          setPdfStatus(`Importing slide ${i+1}/${count}…`);
+          const hi = await doc.run({ page: i, scale: 1.8 });
+          const slide = createEmptySlide(`${name.replace(/\.pdf$/i,'')} p.${i+1}`);
           const r = Math.min(Math.min(viewport.clientWidth*0.86,820)/hi.width, Math.min(viewport.clientHeight*0.64,660)/hi.height, 1.5);
           const w = Math.round(hi.width*r), h = Math.round(hi.height*r);
           slide.bgImage = { blob: hi.blob, x: Math.round((viewport.clientWidth-w)/2), y: Math.round((viewport.clientHeight-h)/2), w, h };
-          state.slides.push(slide); if (!first) first = slide;
+          state.slides.push(slide); done++;
+          // Show the first page right away; the rest arrive behind it.
+          if (i === 0) { syncActiveSlideToDeck(); loadSlideIntoView(slide); openPdfDrawer(false); toast(`Importing ${count} pages…`); }
         }
-        if (first) { loadSlideIntoView(first); save(); toast(`Imported ${pdfState.count} slides`); }
-        setPdfStatus(''); openPdfDrawer(false);
+        } catch { toast(`Import stopped after ${done} of ${count} pages.`); }
+        if (done) { save(); if (done === count) toast(`Imported ${count} slides`); }
+        setPdfStatus(''); btn.disabled = !pdfState.count;
       }
       $('pdf-drawer-toggle-btn').onclick = () => openPdfDrawer(true);
       $('close-pdf-btn').onclick = () => openPdfDrawer(false);
